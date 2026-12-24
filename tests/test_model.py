@@ -6,7 +6,9 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / "pipeline"))
+import ai
 import fetch_live
+import fetch_planes
 import model as m
 import run_model
 
@@ -29,13 +31,35 @@ def test_no_peeking():
     t = 90
     changed = Y.copy()
     changed[t - h + 1:] *= 7
-    for f in (m.pool_booking, None):
-        a, b = m.forecast_cube(Y, h), m.forecast_cube(changed, h)
-        if f:
-            assert np.allclose(f(a, Y, t, h, 1.5), f(b, changed, t, h, 1.5))
-        else:
-            assert np.allclose(m.interval(a, Y, t, h), m.interval(b, changed, t, h))
-            assert np.allclose(m.accuracy_pick(a, Y, t, h), m.accuracy_pick(b, changed, t, h))
+    a, b = m.forecast_cube(Y, h), m.forecast_cube(changed, h)
+    assert np.allclose(m.pool_booking(a, Y, t, h, 1.5), m.pool_booking(b, changed, t, h, 1.5))
+    assert np.allclose(m.accuracy_pick(a, Y, t, h), m.accuracy_pick(b, changed, t, h))
+
+
+class LastValue:
+    """Stands in for the AI model: every quantile is a multiple of the last month it was shown."""
+    def predict_quantiles(self, contexts, prediction_length, quantile_levels, batch_size):
+        q = np.array(quantile_levels)
+        return [c.numpy()[:, -1][:, None, None] * np.ones((1, prediction_length, 1)) * (0.5 + q) for c in contexts], None
+
+
+def test_ai_no_peeking():
+    """The AI row for month t may see nothing later than t-h."""
+    Y = series()
+    cubes = ai.quantile_cubes(Y, 6, m.START, LastValue())
+    for h in (1, 4, 6):
+        assert np.allclose(cubes[h][80][:, 9], Y[80 - h], rtol=1e-5)
+        assert np.isnan(cubes[h][m.START + h - 1]).all()
+
+
+def test_booking_is_the_cheapest_point():
+    """Against many draws from the range, the chosen booking should cost least."""
+    demand = np.random.default_rng(3).normal(1000, 100, 40000)
+    q = np.quantile(demand, ai.QUANTILES)
+    for p in (1.3, 2.0):
+        cost = lambda b: m.regret(b, demand, p).mean()
+        pick = float(m.booking(q[None], ai.QUANTILES, p)[0])
+        assert cost(pick) <= min(cost(b) for b in range(700, 1300, 5)) * 1.002
 
 
 def test_books_more_when_late_space_costs_more():
@@ -90,6 +114,20 @@ def test_failed_feed_is_reported():
         raise ConnectionError
     out = fetch_live.build({"XX": {"JFK": 10}}, broken)
     assert not out["feeds"]["faa"]["ok"] and not out["feeds"]["weather"]["ok"]
+
+
+def test_planes_keep_only_airborne_cargo_airlines():
+    a = dict(flight="FDX12 ", t="B77L", lat=1, lon=2, gs=480, track=90, alt_baro=35000, seen_pos=3)
+    others = [a | dict(flight="UAL9"), a | dict(alt_baro="ground"), a | dict(seen_pos=900), {"flight": "FDX13"}]
+    rows = fetch_planes.keep({"now": 1_000_000, "ac": [a, *others]})
+    assert [r["call"] for r in rows] == ["FDX12"] and rows[0]["heard"] == 997
+
+
+def test_failed_plane_feed_is_reported():
+    def broken(*a, **k):
+        raise ConnectionError
+    out = fetch_planes.build(broken)
+    assert not out["ok"] and len(out["failed"]) == len(fetch_planes.TYPES)
 
 
 def test_ledger_never_rewrites(tmp_path):

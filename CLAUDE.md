@@ -2,37 +2,41 @@
 
 ## Goal
 
-A public, live dashboard for US export air cargo. For each destination country it answers two questions: how much space to book, and whether to book now or wait. It should be novel, honest about its limits, and easy to explain aloud in two minutes.
+A public, live dashboard for US export air cargo. For each destination country it answers two questions: how much space to book, and whether to book now or wait. The main view is a live 3D globe, but the focus is the forecast and how it was made. It should be novel, honest about its limits, and easy to explain aloud in two minutes.
 
 ## Scope for January 2, 2027
 
-In: the hosted dashboard, scheduled updates, an Excel version of the board, a one-page memo, and a two-minute walkthrough.
-Out: new machine-learning models, logins, paid data, a move to AWS. Stop adding features on December 29.
+In: the hosted globe and forecast page, scheduled updates, an Excel version of the board, a one-page memo, and a two-minute walkthrough.
+Out: training or adding more models, logins, paid data, a move to AWS. Stop adding features on December 29.
 
 ## Decisions already made
 
 - Judge forecasts by the cost of the booking they lead to (regret), not by accuracy alone.
 - Demand comes from the DOT T-100 **market** table and capacity from the **segment** table. Summing flight legs overstates demand, because Asian freighters refuel in Anchorage.
-- Live airport and weather feeds show cargo exposed today. They do not change the monthly forecast, and the page must not imply that they do.
-- A live signal enters the forecast only if it cuts backtest error by at least 1%. Exchange rates failed this test and are left out.
+- Live aircraft, airport and weather feeds show cargo exposed today. They do not change the monthly forecast, and the page must not imply that they do.
+- A live signal enters the forecast only if it cuts backtest error by at least 1%. Exchange rates failed this test and are left out. Live flight activity was also tested: even perfect flight data did not help. Do not retry it.
+- The AI model is Chronos-2 with its published weights, chosen on the development months. Mixing it half and half with the rival scored slightly better on the test months, but that was seen only afterwards, so it is not used.
 - The ledger (`site/data/ledger.json`) is append-only. Never edit or delete a saved forecast. Only add the actual figure.
-- The site is plain HTML with no build step.
+- The site is plain HTML with no build step. three.js is saved in `site/vendor/`.
 
 ## Method
 
-1. Nine simple forecasters per lane, in `pipeline/model.py`.
-2. Each is tried at eleven booking levels, from 70% to 120% of its forecast.
-3. Regret = booked + premium x shortfall - demand. Unused space is wasted.
-4. Low recent regret earns more weight: 30-month window, 0.95 decay, 80% shared across lanes. The weighted average is the booking.
+1. Chronos-2 (`pipeline/ai.py`) reads all 18 lanes together and gives 19 points of the range for each month ahead.
+2. The booking is the point where demand is covered (late price - 1) / late price of the time. At 30% dearer, that is 23%.
+3. Rival: nine simple forecasters at eleven booking levels, weighted by recent regret (`pool_booking` in `pipeline/model.py`).
+4. Regret = booked + premium x shortfall - demand. Unused space is wasted.
 5. Regret at one to six months ahead gives the value of waiting. The page compares it with the price rise the reader sets.
+6. The ledger saves the AI booking and the rival booking, to be scored when official figures arrive.
 
-Sharpness (20) and sharing (0.8) were chosen on October 2020 to September 2023. Do not tune anything on the test months, October 2023 to September 2026.
+Do not tune anything on the test months, October 2023 to September 2026.
 
 ## Results to state accurately
 
-- Late space 30% dearer, booked three months ahead: 27% less avoidable cost than booking the most accurate model's forecast, and 19% less than booking a plain average of the nine models.
-- Late space about double: the plain average is 3% to 5% better than this method.
-- The 80% range held the actual figure about 78% of the time.
+- With late space 30% dearer, booked three months ahead: 30% less avoidable cost than booking the most accurate simple model's forecast (90% range 22% to 37%), and 23% less than booking a plain average of the nine (14% to 29%).
+- Against the rival, the nine models weighted by cost, it was 4% cheaper at that price. That gap could be chance (90% range -1% to 8%).
+- With late space at double the price, it was about level with the plain average.
+- Its single best guess was no more accurate than that average. The gain comes from knowing the range.
+- The 80% range held the actual figure 77% to 80% of the time.
 - Call it a new combination of known ideas, not a first.
 
 ## Data caveats
@@ -44,7 +48,7 @@ Sharpness (20) and sharing (0.8) were chosen on October 2020 to September 2023. 
 - Some transit cargo remains, most visibly Mexico via Anchorage.
 - The backtest uses today's revised data and assumes the current publication delay.
 - Census code 9880 (low-value exports) is estimated from past ratios. Do not use it as evidence of a change.
-- OpenSky aircraft positions refused our server. The FAA and weather sites do not allow direct browser calls, so a scheduled job fetches them.
+- OpenSky aircraft positions refused our server. The FAA and weather sites do not allow direct browser calls, so a scheduled job fetches them. Aircraft come from adsb.lol, which allows 500 requests a day; each update uses six.
 
 ## Run it
 
@@ -53,16 +57,17 @@ pip install -r requirements.txt
 python pipeline/fetch_history.py    # DOT files, a few minutes the first time
 python pipeline/run_model.py        # SQL, checks, backtest, forecasts, ledger
 python pipeline/fetch_live.py       # airport status and weather
+python pipeline/fetch_planes.py     # cargo aircraft positions
 python -m http.server -d site       # open http://localhost:8000
 python -m pytest -q
 ```
 
-Rerun the tests after changing anything in `pipeline/`. `test_no_peeking` guards against using data that was not yet published.
+Rerun the tests after changing anything in `pipeline/`. `test_no_peeking` and `test_ai_no_peeking` guard against using data that was not yet published.
 
 ## Status
 
-Done: data pipeline, SQL quality checks, model, backtest, dashboard, tests, and a draft update job in `deploy/github-pages.yml`.
-Not switched on: the update job runs only once it is copied to `.github/workflows/update.yml` and GitHub Pages is enabled with GitHub Actions as the source. It has never run, so check that the DOT and FAA sites accept requests from GitHub.
+Done: data pipeline, SQL quality checks, AI model and rival, backtest, globe page, tests, and a draft update job in `deploy/github-pages.yml`.
+Not switched on: the update job runs only once it is copied to `.github/workflows/update.yml` and GitHub Pages is enabled with GitHub Actions as the source. It has never run, so check that the DOT, FAA and adsb.lol sites accept requests from GitHub.
 Next, in order: first hosted run, Excel version, one-page memo, walkthrough.
 
 ## Working rules

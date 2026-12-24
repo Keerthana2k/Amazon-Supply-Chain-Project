@@ -2,7 +2,14 @@
 
 For each US export air lane, how much cargo space should you book, and should you book it now or wait?
 
-Most forecasting work stops at an accuracy score. Commit Clock scores forecasts by the cost of the booking they lead to, then uses the same score to decide when waiting stops paying.
+Most forecasting work stops at an accuracy score. Commit Clock goes one step further and asks what the forecast is for.
+
+1. **A range, not a number.** Chronos-2, an open AI forecasting model from Amazon, reads the history of all 18 lanes together and gives a full range for each month ahead.
+2. **Prices pick the point.** If late space costs 30% more, the cheapest plan covers demand about 23% of the time and buys the rest late. This is the newsvendor rule.
+3. **A clock decides when.** Booking later uses a better forecast, but early space gets dearer. The backtest measures how much a later forecast is worth.
+4. **A rival keeps it honest.** Nine simple models, weighted by the cost of their past bookings, book the same months. Both bookings are saved before the month happens and scored later.
+
+The page shows this on a live 3D globe with real cargo aircraft, airport delays and sunlight. Those show today's exposure. They do not change the monthly forecast.
 
 This is an independent project. It is not affiliated with Amazon and uses no Amazon data.
 
@@ -11,44 +18,55 @@ This is an independent project. It is not affiliated with Amazon and uses no Ama
 | Feed | Used for | Refresh |
 | --- | --- | --- |
 | US DOT T-100 market and segment tables | Demand and aircraft capacity, 2016 onward | Checked daily, published monthly about ten weeks late |
-| FAA airport status | Tonnes loading at airports with delays now | Every 15 minutes or so, once hosted |
-| Aviation Weather Center forecasts | Tonnes exposed to bad weather in the next 24 hours | Every 15 minutes or so, once hosted |
+| FAA airport status | Tonnes loading at airports with delays now | Every 30 minutes, once hosted |
+| Aviation Weather Center forecasts | Tonnes exposed to bad weather in the next 24 hours | Every 30 minutes, once hosted |
+| adsb.lol aircraft positions (ODbL 1.0) | Cargo aircraft on the globe | Every 30 minutes, once hosted |
 | Exchange rates | Tested daily; used only if they improve the forecast by at least 1% | Daily |
 
 ## How it runs
 
 1. `pipeline/fetch_history.py` downloads the DOT files.
-2. `pipeline/run_model.py` loads them into DuckDB with the queries in `sql/`, runs the quality checks, the backtest and the forecasts, and adds to the ledger.
+2. `pipeline/run_model.py` loads them into DuckDB with the queries in `sql/`, runs the quality checks, the AI model (`pipeline/ai.py`), the backtest and the forecasts, and adds to the ledger. The first run downloads the AI model.
 3. `pipeline/fetch_live.py` turns airport trouble into tonnes at risk on each lane.
-4. `site/` is a plain web page that reads the results and refreshes itself every five minutes.
+4. `pipeline/fetch_planes.py` finds large aircraft of all-cargo airlines.
+5. `site/` is a plain web page that reads the results and refreshes itself every five minutes.
 
 ```
 pip install -r requirements.txt
 python pipeline/fetch_history.py
 python pipeline/run_model.py
 python pipeline/fetch_live.py
+python pipeline/fetch_planes.py
 python -m http.server -d site
 python -m pytest -q
 ```
 
 ## What the backtest shows
 
-Test months are October 2023 to September 2026. Two settings were chosen on October 2020 to September 2023; the rest were fixed at the start.
+Test months are October 2023 to September 2026. The AI method was chosen on October 2020 to September 2023.
 
-- With late space 30% dearer and booking three months ahead, avoidable cost was 27% lower than booking the most accurate model's forecast, and 19% lower than booking a plain average of all nine models.
-- With late space about twice the price, the plain average was 3% to 5% better than this method.
-- The 80% forecast range held the actual figure about 78% of the time.
+- With late space 30% dearer, booked three months ahead: 30% less avoidable cost than booking the most accurate simple model's forecast (90% range 22% to 37%), and 23% less than booking a plain average of the nine (14% to 29%).
+- Against the rival, the nine models weighted by cost, it was 4% cheaper at that price. That gap could be chance (90% range -1% to 8%).
+- With late space at double the price, it was about level with the plain average.
+- Its single best guess was no more accurate than that average. The gain comes from knowing the range.
+- The 80% range held the actual figure 77% to 80% of the time.
 
 ## Limits
 
 - The data covers all airlines and all cargo, not any one shipper's parcels.
 - It records cargo carried, not cargo that found no space.
 - Late prices and the monthly price rise are assumptions the reader sets.
+- We cannot prove that Chronos-2 never saw similar data when Amazon trained it.
+- Aircraft over open ocean are often missing, because ground receivers cannot hear them.
 - The backtest uses revised data and assumes the current publication delay.
 
 ## Hosting
 
 `deploy/github-pages.yml` is a scheduled update job for GitHub. It is not switched on yet. To use it, enable Pages with GitHub Actions as the source, then copy the file to `.github/workflows/update.yml`.
+
+## Credits
+
+Earth images: NASA, as packaged by three-globe (MIT). 3D library: three.js (MIT). Aircraft data: adsb.lol contributors (ODbL 1.0). Forecast model: Chronos-2 (Apache 2.0).
 
 ## The same design on AWS
 

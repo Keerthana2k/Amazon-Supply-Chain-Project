@@ -1,10 +1,13 @@
 """The Commit Clock model.
 
-1. Nine simple forecasters predict tonnes for every lane.
-2. Each forecaster is paired with a range of booking levels, from 70% to 120% of its forecast.
-3. Each pair is scored by regret: what that booking would have cost above perfect foresight.
-4. Pairs with low recent regret get more weight. The weighted average is the booking.
+1. An AI model (see ai.py) gives a full range of outcomes for every lane and month.
+2. The price of late space picks the point in that range to book.
+3. A rival made of nine simple forecasters books the same months, so the AI has something to beat.
+4. Every booking is scored by regret: what it would have cost above perfect foresight.
 5. Comparing regret at one to six months ahead gives the value of waiting, lane by lane.
+
+The rival pairs each simple forecaster with booking levels from 70% to 120% of its forecast,
+and gives more weight to the pairs with low recent regret.
 
 Every score uses only months that had been published when the decision was made.
 """
@@ -48,6 +51,19 @@ def regret(booked, demand, premium):
     return booked + premium * np.maximum(demand - booked, 0) - demand
 
 
+def safe_share(premium):
+    """How often a booking should be enough. Late space at 1.3 times the price gives 23%: book low, top up late.
+
+    This is the classic newsvendor rule. One more tonne costs 1 if unused and saves premium - 1 if needed.
+    """
+    return (premium - 1) / premium
+
+
+def booking(quantiles, levels, premium):
+    """The point in the AI model's range where one more tonne stops paying. Last axis holds the quantiles."""
+    return np.apply_along_axis(lambda q: np.interp(safe_share(premium), levels, q), -1, quantiles)
+
+
 def forecast_cube(Y, h):
     """Forecasts for target rows START+h .. N-1+h, shape (N+h, lanes, forecasters)."""
     n, k = Y.shape
@@ -84,42 +100,33 @@ def accuracy_pick(F, Y, t, h):
     return F[t][np.arange(Y.shape[1]), miss.argmin(1)]
 
 
-def interval(F, Y, t, h, tail=0.1):
-    """An 80% range built from each lane's own past misses, widened for the small sample."""
-    past = known(t, h)
-    edge = max((tail * (len(past) + 1) - 1) / (len(past) - 1), 0)
-    ratio = Y[past] / np.maximum(F[past].mean(2), 1)
-    q = np.quantile(ratio, [edge, 1 - edge], axis=0)
-    mid = F[t].mean(1)
-    return mid, mid * q[0], mid * q[1]
-
-
-def backtest(Y, cubes, test=TEST):
-    """Regret by premium, lead, month and lane for the pool and two baselines."""
+def backtest(Y, cubes, ai, levels, test=TEST):
+    """Regret by premium, lead, month and lane for the AI booking and three rivals."""
     n, k = Y.shape
     months = np.arange(n - test, n)
     shape = (len(PREMIUMS), len(LEADS), test, k)
-    out = {m: np.zeros(shape) for m in ("pool", "accuracy", "average")}
+    out = {m: np.zeros(shape) for m in ("ai", "pool", "accuracy", "average")}
     miss, inside = np.zeros((len(LEADS), test, k)), np.zeros((len(LEADS), test, k))
+    middle, low, high = (int(np.argmin(np.abs(np.array(levels) - q))) for q in (0.5, 0.1, 0.9))
     for b, lead in enumerate(LEADS):
         h = lead + LAG
-        F = cubes[h]
+        F, Q = cubes[h], ai[h]
         for c, t in enumerate(months):
-            pick = accuracy_pick(F, Y, t, h)
-            mid, lo, hi = interval(F, Y, t, h)
-            miss[b, c] = np.abs(mid - Y[t])
-            inside[b, c] = (Y[t] >= lo) & (Y[t] <= hi)
+            pick, mean = accuracy_pick(F, Y, t, h), F[t].mean(1)
+            miss[b, c] = np.abs(Q[t][:, middle] - Y[t])
+            inside[b, c] = (Y[t] >= Q[t][:, low]) & (Y[t] <= Q[t][:, high])
             for a, p in enumerate(PREMIUMS):
+                out["ai"][a, b, c] = regret(booking(Q[t], levels, p), Y[t], p)
                 out["pool"][a, b, c] = regret(pool_booking(F, Y, t, h, p), Y[t], p)
                 out["accuracy"][a, b, c] = regret(pick, Y[t], p)
-                out["average"][a, b, c] = regret(mid, Y[t], p)
+                out["average"][a, b, c] = regret(mean, Y[t], p)
     return months, out, miss, inside
 
 
-def waiting_curve(pool_regret, volume):
+def waiting_curve(lane_regret, volume):
     """Regret per tonne by lead for each lane: half own record, half all lanes, never falling with lead."""
-    own = pool_regret.sum(1) / volume.sum(0)                         # leads x lanes
-    shared = pool_regret.sum((1, 2)) / volume.sum()
+    own = lane_regret.sum(1) / volume.sum(0)                         # leads x lanes
+    shared = lane_regret.sum((1, 2)) / volume.sum()
     return np.maximum.accumulate(0.5 * own + 0.5 * shared[:, None], axis=0)
 
 

@@ -4,11 +4,13 @@ import json
 import pathlib
 import zipfile
 
+import airportsdata
 import duckdb
 import numpy as np
 import pandas as pd
 import requests
 
+import ai
 import model as m
 
 LANES = 18
@@ -31,7 +33,7 @@ def load(raw="work/raw"):
     db = duckdb.connect()
     for name in ("market", "segment"):
         db.execute(f"create table {name} as select * from read_csv('work/csv/{name}-*.csv', union_by_name = true)")
-    for name in ("lanes", "gateways"):
+    for name in ("lanes", "gateways", "spare", "arrivals"):
         db.execute(pathlib.Path(f"sql/{name}.sql").read_text())
     problems = db.execute(pathlib.Path("sql/quality.sql").read_text()).fetchall()
     if problems:
@@ -57,8 +59,9 @@ def exchange_rates(months):
 def update_ledger(path, entries, actual):
     """Forecasts are written once and never edited. Scores are added when DOT publishes the month."""
     rows = json.loads(path.read_text()) if path.exists() else []
-    have = {(r["lane"], r["target"], r["data_through"]) for r in rows}
-    rows += [e for e in entries if (e["lane"], e["target"], e["data_through"]) not in have]
+    key = lambda r: (r["lane"], r["target"], r["data_through"], r.get("model", "nine simple models"))
+    have = {key(r) for r in rows}
+    rows += [e for e in entries if key(e) not in have]
     for r in rows:
         if "actual" not in r and (r["lane"], r["target"]) in actual:
             r["actual"] = actual[r["lane"], r["target"]]
@@ -66,7 +69,7 @@ def update_ledger(path, entries, actual):
     return rows
 
 
-def main(data="site/data"):
+def main(data="site/data", pipeline=None):
     data = pathlib.Path(data)
     data.mkdir(parents=True, exist_ok=True)
     db = load()
@@ -77,15 +80,18 @@ def main(data="site/data"):
     codes = list(wide["tonnes"].iloc[-12:].mean().sort_values(ascending=False).index[:LANES])
     Y, months = wide["tonnes"][codes].values, wide["tonnes"].index
     cubes = {h: m.forecast_cube(Y, h) for h in range(1, m.LAG + max(m.LEADS) + 1)}
-    tested, scores, miss, inside = m.backtest(Y, cubes)
+    n, levels = len(Y), ai.QUANTILES
+    brain = ai.quantile_cubes(Y, max(cubes), m.START, pipeline or ai.load())
+    tested, scores, miss, inside = m.backtest(Y, cubes, brain, levels)
     volume = Y[tested]
-    n = len(Y)
     ahead = pd.date_range(months[-1], periods=max(cubes) + 1, freq="MS")[1:]
     text = lambda d: d.strftime("%Y-%m")
+    leads = [m.LAG + b for b in m.LEADS]
 
-    mids = {h: m.interval(cubes[h], Y, n - 1 + h, h) for h in cubes}
-    books = {(h, p): m.pool_booking(cubes[h], Y, n - 1 + h, h, p) for h in cubes if h > m.LAG for p in m.PREMIUMS}
-    curves = [m.waiting_curve(scores["pool"][a], volume) for a in range(len(m.PREMIUMS))]
+    final = {h: brain[h][n - 1 + h] for h in cubes}                        # lanes x quantiles
+    book = {(h, p): m.booking(final[h], levels, p) for h in leads for p in m.PREMIUMS}
+    rival = {(h, p): m.pool_booking(cubes[h], Y, n - 1 + h, h, p) for h in leads for p in m.PREMIUMS}
+    curves = [m.waiting_curve(scores["ai"][a], volume) for a in range(len(m.PREMIUMS))]
 
     change, fx_day = exchange_rates(months.append(ahead))
     gate = None
@@ -101,6 +107,8 @@ def main(data="site/data"):
                     error_with=round(float(with_fx), 4), used=bool(passed))
 
     gates = db.execute("select lane, airport, tonnes, share from gateways order by tonnes desc").df()
+    spare = db.execute("select lane, airport, tonnes from spare").df()
+    arrive = dict(db.execute("select lane, airport from arrivals").fetchall())
     lanes = []
     for j, c in enumerate(codes):
         g = gates[(gates.lane == c)]
@@ -112,11 +120,15 @@ def main(data="site/data"):
             history=[round(v) for v in Y[tail, j]],
             freighter_payload=[round(v) for v in wide["freighter_payload"][c].values[tail]],
             freighter_fill=round(wide["freighter_tonnes"][c].iloc[-12:].sum() / fp, 3) if fp else None,
-            forecast=[[round(mids[h][i][j]) for i in range(3)] for h in cubes],
-            book=[[round(books[h, p][j]) for p in m.PREMIUMS] for h in cubes if h > m.LAG],
+            arrives=arrive[c],
+            range=[[round(v) for v in final[h][j]] for h in cubes],
+            simple=[[round(v) for v in cubes[h][n - 1 + h, j]] for h in leads],
+            book=[[round(book[h, p][j]) for p in m.PREMIUMS] for h in leads],
+            rival=[[round(rival[h, p][j]) for p in m.PREMIUMS] for h in leads],
             regret=[[round(curves[a][b, j], 5) for a in range(len(m.PREMIUMS))] for b in range(len(m.LEADS))],
             miss=[round(miss[b, :, j].sum() / volume[:, j].sum(), 4) for b in range(len(m.LEADS))],
-            gateways={r.airport: round(r.tonnes / 365, 2) for r in top.itertuples()}))
+            gateways={r.airport: round(r.tonnes / 365, 2) for r in top.itertuples()},
+            spare={r.airport: round(r.tonnes, 1) for r in spare[spare.lane == c].itertuples() if r.tonnes >= 1}))
 
     total = volume.sum()
     table = []
@@ -125,22 +137,28 @@ def main(data="site/data"):
             row = dict(premium=p, lead=lead)
             for k, v in scores.items():
                 row[k] = round(v[a, b].sum() / total, 5)
-            for k in ("accuracy", "average"):
-                row[f"vs_{k}"] = [round(x, 4) for x in m.saving_range(scores["pool"][a, b], scores[k][a, b])]
+            for k in ("pool", "accuracy", "average"):
+                row[f"vs_{k}"] = [round(x, 4) for x in m.saving_range(scores["ai"][a, b], scores[k][a, b])]
             table.append(row)
     now = dt.datetime.now(dt.timezone.utc)
+    known = airportsdata.load("IATA")
+    used = {l["arrives"] for l in lanes} | {a for l in lanes for a in (*l["gateways"], *l["spare"])}
+    places = {a: dict(at=[round(known[a]["lat"], 2), round(known[a]["lon"], 2)], city=known[a]["city"])
+              for a in sorted(used) if a in known}
     result = dict(
         built=now.isoformat(timespec="seconds"), data_through=text(months[-1]),
         history_months=[text(d) for d in months[-48:]], forecast_months=[text(d) for d in ahead],
-        lag=m.LAG, leads=m.LEADS, premiums=m.PREMIUMS, tested=[text(months[tested[0]]), text(months[tested[-1]])],
+        data_from=text(months[0]), lag=m.LAG, leads=m.LEADS, premiums=m.PREMIUMS, levels=levels, names=m.NAMES,
+        places=places, tested=[text(months[tested[0]]), text(months[tested[-1]])],
         coverage=[round(inside[b].mean(), 3) for b in range(len(m.LEADS))],
         error=[round(miss[b].sum() / total, 4) for b in range(len(m.LEADS))],
         backtest=table, signal=gate, lanes=lanes)
-    p = m.PREMIUMS.index(1.5)
-    entries = [dict(made=now.date().isoformat(), data_through=result["data_through"], lane=l["code"],
-                    target=result["forecast_months"][m.LAG + b], lead=lead, forecast=l["forecast"][m.LAG + b][0],
-                    low=l["forecast"][m.LAG + b][1], high=l["forecast"][m.LAG + b][2], book=l["book"][b][p])
-               for l in lanes for b, lead in enumerate(m.LEADS)]
+    p = m.PREMIUMS.index(1.3)
+    middle, low, high = levels.index(0.5), levels.index(0.1), levels.index(0.9)
+    entries = [dict(model="Chronos-2", made=now.date().isoformat(), data_through=result["data_through"], lane=l["code"],
+                    target=text(ahead[h - 1]), lead=lead, forecast=l["range"][h - 1][middle],
+                    low=l["range"][h - 1][low], high=l["range"][h - 1][high], book=l["book"][b][p], rival=l["rival"][b][p])
+               for l in lanes for b, (lead, h) in enumerate(zip(m.LEADS, leads))]
     actual = {(c, text(d)): round(wide["tonnes"][c][d]) for c in codes for d in months}
     ledger = update_ledger(data / "ledger.json", entries, actual)
     result["ledger"] = dict(forecasts=len(ledger), scored=sum("actual" in r for r in ledger),

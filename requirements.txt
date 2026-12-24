@@ -1,3 +1,5 @@
+airportsdata
+chronos-forecasting==3.0.0
 duckdb
 numpy
 pandas
