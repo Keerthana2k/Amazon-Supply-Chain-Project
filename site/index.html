@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Commit Clock</title>
+<meta name="claude:search" content="A live planning board for US export air cargo. For 18 destination countries it shows how much aircraft space to book, whether to book now or wait, and how much cargo sits behind airport delays today. People change two price sliders and open a country for its history, forecast range and airports. Also a capacity planning or S&OP dashboard with a public forecast ledger.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b1020,#eef1fb);--soft:light-dark(#4c5570,#a9b2cc);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#cdd5ee,#2b3455);--s1:light-dark(#1240e0,#6f8dff);--s2:light-dark(#eb6834,#d95926);--s3:light-dark(#1baf7a,#199e70);--band:light-dark(#d7e0ff,#22305f);--warn:light-dark(#a33200,#ffb08a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:clamp(23px,2.6vw,30px)}h3{font-size:18px}p{margin:0;max-width:70ch}
+.band{padding:clamp(24px,3.4vw,44px) max(4vw,16px)}.in{max-width:1240px;margin:auto;display:grid;gap:20px}
+.strip{background:#1240e0;color:#fff;padding-block:12px}.strip .in{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:baseline;font-size:14px}.strip b{font:600 20px "Space Grotesk",Inter,sans-serif;margin-right:auto}
+.zone{background:var(--zone)}.soft{color:var(--soft)}.small{font-size:14px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px 32px}
+label{display:grid;gap:4px;font-weight:500;font-size:15px}label output{font-weight:600}
+select,input[type=range]{width:100%;height:44px;font:inherit;accent-color:var(--s1)}select{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:0 10px}
+:focus-visible{outline:3px solid var(--s1);outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.5fr) minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--line);padding:9px 10px;min-height:46px}
+button.row{cursor:pointer}button.row:hover,button.row[aria-pressed=true]{background:var(--zone)}.row b{font-weight:600}.row .n{text-align:right;font-variant-numeric:tabular-nums}
+.head{border:0;color:var(--soft);font-size:14px;align-items:end}
+.clock{display:flex;gap:2px}.clock i{flex:1;height:24px;border-radius:3px;background:var(--band);font:500 13px/24px Inter,sans-serif;text-align:center;color:var(--ink)}.clock i.on{background:var(--s1);color:light-dark(#fff,#0a0d18);font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:32px;align-items:start}
+svg{display:block;width:100%;overflow:visible}svg text{font:13px Inter,sans-serif;fill:var(--soft)}svg .k{fill:var(--ink);font-weight:600}
+.facts{display:grid;gap:12px}.facts div{border-top:1px solid var(--line);padding-top:8px}.facts strong{display:block;font:600 26px/1.15 "Space Grotesk",Inter,sans-serif}
+.bars{display:grid;gap:7px}.bars div{display:grid;grid-template-columns:44px minmax(0,1fr) 72px;gap:10px;align-items:center;font-size:14px}.bars span{height:14px;border-radius:0 4px 4px 0;background:var(--s1)}.bars em{font-style:normal;text-align:right}.bars small{grid-column:2/4;font-size:13px;color:var(--warn);margin-top:-5px}
+.alerts{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 32px;padding:0;margin:0;list-style:none}.alerts li{border-top:1px solid var(--line);padding:10px 0}.alerts b{font-family:"Space Grotesk",Inter,sans-serif;margin-right:8px}
+.key{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px}.key span::before{content:"";display:inline-block;width:18px;height:3px;border-radius:2px;background:var(--c);margin-right:7px;vertical-align:middle}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:7px 10px;border-radius:5px;max-width:240px;z-index:9;white-space:pre-line}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:7px 12px 7px 0;text-align:right;border-top:1px solid var(--line);white-space:nowrap}th{font-weight:500;color:var(--soft)}th:first-child,td:first-child{text-align:left}
+summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:500}ul.plain{margin:0;padding-left:20px;max-width:75ch;display:grid;gap:6px}a{color:var(--s1)}
+[hidden]{display:none!important}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.head{display:none}.row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;padding-block:12px}.row .clock{grid-column:1/3}.row .n{text-align:left;font-size:14px}.row .n::before{content:attr(data-l) " ";color:var(--soft)}.row>span:nth-child(2){text-align:right}}
+</style></head><body>
+<header class="band strip"><div class="in"><b>Commit Clock</b><span id="live">Loading live feeds</span><span id="through"></span></div></header>
+<main>
+<section class="band"><div class="in">
+<h1 id="title">US export air cargo: book space now, or wait?</h1>
+<p id="lead" class="soft"></p>
+<div class="controls">
+<label for="month">Departure month<select id="month"></select></label>
+<label for="late"><span>Late space costs <output id="lateOut"></output> more than early space</span><input id="late" type="range" min="0" step="1"></label>
+<label for="rise"><span>Early price rises <output id="riseOut"></output> each month you wait</span><input id="rise" type="range" min="0" max="1.5" step="0.05" value="0.3"></label>
+</div>
+<div><div class="row head"><span>Destination</span><span>Decision</span><span>Best month to book</span><span class="n">Space to book, tonnes</span><span class="n">Behind delays now, tonnes a day</span></div><div id="board"></div></div>
+<p class="small soft">Figures cover all airlines and all cargo leaving the US by air. They are not Amazon's volumes. The two price settings are assumptions for you to change.</p>
+</div></section>
+
+<section class="band zone" id="lane"><div class="in">
+<div><h2 id="laneTitle"></h2><p id="laneText" class="soft" style="margin-top:8px"></p></div>
+<div class="two"><div><svg id="hist" height="300" role="img" aria-label="Monthly tonnes with forecast range"></svg><div class="key" style="margin-top:10px"><span style="--c:var(--s1)">Carried</span><span style="--c:var(--s2)">Forecast, with 80% target range</span><span style="--c:var(--ink)">Space to book</span></div></div>
+<div class="facts" id="facts"></div></div>
+<div><h3 style="margin-bottom:12px">Where this cargo is loaded, tonnes a day</h3><div class="bars" id="gates"></div></div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2 id="alertTitle">Airport trouble right now</h2>
+<p class="soft" id="alertText"></p><ul class="alerts" id="alerts"></ul>
+</div></section>
+
+<section class="band zone"><div class="in">
+<div><h2 id="proofTitle"></h2><p class="soft" id="proofText" style="margin-top:8px"></p></div>
+<label for="lead2" style="max-width:300px">Booked this far ahead<select id="lead2"></select></label>
+<svg id="proof" height="320" role="img" aria-label="Avoidable cost by late price for three methods"></svg>
+<div class="key"><span style="--c:var(--s1)">Commit Clock</span><span style="--c:var(--s2)">Pick the most accurate model, book its forecast</span><span style="--c:var(--s3)">Average all nine models, book that</span></div>
+<details><summary>Show the numbers</summary><div class="scroll"><table id="proofTable"></table></div></details>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>How the method works</h2>
+<ul class="plain">
+<li>Nine simple models forecast every lane. Each is tried at eleven booking levels, from 70% to 120% of its forecast.</li>
+<li>Each combination is scored by regret: what that booking would have cost compared with knowing the future.</li>
+<li>Combinations with low recent regret get more weight. Their weighted average is the space to book.</li>
+<li>The same regret, measured one to six months ahead, shows what waiting is worth. The clock compares that with the rising price.</li>
+</ul>
+<div><h3>A live signal has to earn its place</h3><p id="signal" style="margin-top:6px"></p></div>
+<div><h3 id="ledgerTitle"></h3><p class="soft" id="ledgerText" style="margin-top:6px"></p><details><summary>Open the ledger</summary><div class="scroll"><table id="ledger"></table></div></details></div>
+<div><h3 style="margin-bottom:8px">What this cannot see</h3><ul class="plain">
+<li>Cargo that wanted to fly but found no space. The data records only what was carried.</li>
+<li>Actual prices, contracts or spare space for sale.</li>
+<li>Parcels on their own. Freight and mail are counted together.</li>
+<li>Some transit cargo. Mexico, for example, includes goods reloaded in Anchorage.</li>
+<li>The backtest uses today's revised figures, and assumes data always arrived about ten weeks late, as it does now.</li>
+</ul></div>
+<p class="small soft">Sources: <a href="https://www.transtats.bts.gov/Tables.asp?QO_VQ=EEE">US DOT T-100</a>, <a href="https://nasstatus.faa.gov/">FAA airport status</a>, <a href="https://aviationweather.gov/">Aviation Weather Center</a>, <a href="https://frankfurter.dev/">Frankfurter exchange rates</a>. An independent project, not affiliated with Amazon.</p>
+</div></section>
+</main><div class="tip" id="tip" hidden></div>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=v=>Math.round(v).toLocaleString('en-US'),pct=(v,d=1)=>(v*100).toFixed(d)+'%';
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const add=(m,k)=>{const[y,n]=m.split('-').map(Number),t=y*12+n-1+k;return Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0')};
+const mon=(m,y=true)=>MON[+m.slice(5)-1]+(y?' '+m.slice(0,4):'');
+let M,V,led=[],lane;
+const S=()=>({p:+$('late').value,g:+$('rise').value/100,L:+$('month').value});
+// Cost of each month you could book in, per tonne needed, for one lane.
+const clock=l=>{const{p,g,L}=S();const c=[];for(let k=L;k>=1;k--)c.push({k,cost:(1+g)**(L-k)*(1+l.regret[k-1][p])});const best=c.reduce((a,b)=>b.cost<a.cost-1e-9?b:a);return{c,best,now:best.k===L}};
+const bookMonth=(L,k)=>add(add(M.data_through,M.lag),L-k);
+const tip=(e,t)=>{const b=$('tip');b.textContent=t;b.hidden=false;const w=b.offsetWidth;b.style.left=Math.min(e.clientX+14,innerWidth-w-8)+'px';b.style.top=Math.max(e.clientY-b.offsetHeight-12,8)+'px'},hide=()=>$('tip').hidden=true;
+
+function board(){
+ const{p,g,L}=S(),target=add(add(M.data_through,M.lag),L),rows=M.lanes.map(l=>({l,k:clock(l)})),now=rows.filter(r=>r.k.now).length;
+ $('lateOut').textContent=Math.round((M.premiums[p]-1)*100)+'%';$('riseOut').textContent=(g*100).toFixed(2)+'%';
+ $('title').textContent=L===1?`Last call for ${mon(target)}: book all ${rows.length} lanes`:now===rows.length?`Book all ${now} lanes now for ${mon(target)}`:now?`Book ${now} of ${rows.length} lanes now for ${mon(target)}, and wait on the rest`:`No lane needs booking yet for ${mon(target)}`;
+ $('lead').textContent=L===1?'No later booking month is left, so the board shows only how much space to take.':'Waiting makes the forecast better, but early space gets dearer. The highlighted month is where the two balance for each destination.';
+ $('board').innerHTML=rows.map(({l,k})=>{const v=V?.lanes[l.code],book=l.book[L-1][p];
+  return`<button class="row" data-c="${esc(l.code)}" aria-pressed="${l===lane}"><b>${esc(l.name)}</b><span>${k.now?'Book now':'Wait until '+mon(bookMonth(L,k.best.k))}</span><span class="clock">${k.c.map(c=>`<i class="${c===k.best?'on':''}">${mon(bookMonth(L,c.k),false)}</i>`).join('')}</span><span class="n" data-l="Book">${num(book)}</span><span class="n" data-l="Behind delays">${v&&V.feeds.faa.ok?num(v.active):'No feed'}</span></button>`}).join('');
+}
+function frame(svg,H,lo,hi,left=52){const W=svg.clientWidth||600,y=v=>H-30-(v-lo)/(hi-lo)*(H-48);return{W,y,left}}
+const ticks=(hi,n=4)=>{const r=hi/n,b=10**Math.floor(Math.log10(r)),s=[1,2,2.5,5,10].find(m=>m*b>=r)*b;return Array.from({length:Math.floor(hi/s)+1},(_,i)=>i*s)};
+function detail(){
+ const l=lane,{p,L}=S(),k=clock(l),target=add(add(M.data_through,M.lag),L),fi=M.lag+L-1,f=l.forecast[fi],book=l.book[L-1][p],v=V?.lanes[l.code];
+ const r=l.regret.map(x=>x[p]),be=((1+r[L-1])/(1+r[0]))**(1/Math.max(L-1,1))-1;
+ $('laneTitle').textContent=`${l.name}: ${k.now?`book ${num(book)} tonnes now`:`wait until ${mon(bookMonth(L,k.best.k))}`} for ${mon(target)}`;
+ $('laneText').textContent=L===1?`The forecast is ${num(f[0])} tonnes. The booking differs because unused space and late space do not cost the same.`:`Waiting until the last month pays only if early prices rise less than about ${pct(be,2)} a month. ${k.now?'':`If you had to book today, the figure would be ${num(book)} tonnes.`}`;
+ const dir=book<f[0]?'below':'above';
+ $('facts').innerHTML=`<div><strong>${num(f[0])}</strong>tonnes forecast, likely ${num(f[1])} to ${num(f[2])}</div><div><strong>${pct(Math.abs(book/f[0]-1),0)} ${dir}</strong>the forecast is the cheapest booking at this late price</div><div><strong>${pct(l.miss[L-1])}</strong>average miss at this distance over the last 36 months</div>${l.freighter_fill?`<div><strong>${pct(l.freighter_fill,0)}</strong>of cargo aircraft weight capacity was filled over the last 12 months</div>`:''}`;
+ // History and forecast
+ const svg=$('hist'),H=300,h=l.history,all=h.length+l.forecast.length,hi=Math.max(...h,...l.forecast.map(x=>x[2]),book)*1.05,{W,y,left}=frame(svg,H,0,hi),x=i=>left+i/(all-1)*(W-left-14);
+ const path=a=>a.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join(''),F=l.forecast.map((q,i)=>[x(h.length+i),q]),end=[x(h.length-1),y(h.at(-1))];
+ const months=[...M.history_months,...M.forecast_months];
+ svg.innerHTML=ticks(hi).map(t=>`<line x1="${left}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${left-8}" y="${y(t)+4}" text-anchor="end">${num(t)}</text>`).join('')+months.map((m,i)=>m.endsWith('-01')?`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${m.slice(0,4)}</text>`:'').join('')+
+ `<path d="${path([...F.map(q=>[q[0],y(q[1][2])]),...F.map(q=>[q[0],y(q[1][1])]).reverse()])}Z" fill="var(--s2)" opacity=".2"/><path d="${path(h.map((q,i)=>[x(i),y(q)]))}" fill="none" stroke="var(--s1)" stroke-width="2"/><path d="${path([end,...F.map(q=>[q[0],y(q[1][0])])])}" fill="none" stroke="var(--s2)" stroke-width="2"/><circle cx="${x(h.length+fi)}" cy="${y(book)}" r="6" fill="var(--ink)" stroke="var(--zone)" stroke-width="2"/><line id="cur" y1="14" y2="${H-30}" stroke="var(--soft)" visibility="hidden"/>`;
+ svg.onpointermove=e=>{const i=Math.max(0,Math.min(all-1,Math.round((e.clientX-svg.getBoundingClientRect().left-left)/(W-left-14)*(all-1)))),j=i-h.length,c=$('cur');c.setAttribute('x1',x(i));c.setAttribute('x2',x(i));c.setAttribute('visibility','visible');tip(e,mon(months[i])+'\n'+(j<0?num(h[i])+' tonnes carried':`${num(l.forecast[j][0])} tonnes forecast\n${num(l.forecast[j][1])} to ${num(l.forecast[j][2])} likely`))};
+ svg.onpointerleave=()=>{hide();$('cur')?.setAttribute('visibility','hidden')};
+ const g=Object.entries(l.gateways).slice(0,8),mx=g[0][1];
+ $('gates').innerHTML=g.map(([a,t])=>{const s=V?.airports[a],w=s?.now||(s?.ahead&&'Forecast: '+s.ahead.why);return`<div><b>${esc(a)}</b><span style="width:${t/mx*100}%"></span><em>${num(t)}</em>${w?`<small>${esc(w)}</small>`:''}</div>`}).join('');
+}
+function live(){
+ if(!V){$('live').textContent='Live feeds unavailable';return}
+ const min=Math.max(0,Math.round((Date.now()-new Date(V.checked))/6e4)),ago=min<1?'just now':min<90?min+' min ago':min<2880?Math.round(min/60)+' hours ago':Math.round(min/1440)+' days ago';
+ $('live').textContent='Airports checked '+ago;
+ const A=Object.entries(V.airports),now=A.filter(a=>a[1].now),ahead=A.filter(a=>!a[1].now&&a[1].ahead),sum=Object.values(V.lanes).reduce((s,l)=>s+l.active,0),risk=Object.values(V.lanes).reduce((s,l)=>s+l.ahead,0);
+ $('alertTitle').textContent=!V.feeds.faa.ok?'The FAA status feed is down':now.length?`About ${num(sum)} tonnes a day load at airports with delays now`:'No delays now at the airports that load this cargo';
+ $('alertText').textContent=(V.feeds.weather.ok?`Another ${num(risk)} tonnes a day load where bad weather is forecast in the next 24 hours. `:'The weather feed is down. ')+'This is cargo exposed to trouble, not cargo known to be late.';
+ $('alerts').innerHTML=[...now,...ahead].map(([a,s])=>`<li><b>${esc(a)}</b>${esc(s.now||'Forecast: '+s.ahead.why)}</li>`).join('');
+}
+function proof(){
+ const L=+$('lead2').value,R=M.backtest.filter(r=>r.lead===L),K=[['pool','--s1'],['accuracy','--s2'],['average','--s3']],H=320,svg=$('proof'),hi=Math.max(...R.flatMap(r=>K.map(k=>r[k[0]])))*1.08,{W,y,left}=frame(svg,H,0,hi),x=i=>left+14+i/(R.length-1)*(W-left-40),cur=M.backtest.find(r=>r.lead===L&&r.premium===M.premiums[S().p]);
+ const s=cur.vs_accuracy,a=cur.vs_average,late=Math.round((cur.premium-1)*100)+'%',word=q=>q[1]>0?`${pct(q[0],0)} lower`:q[2]<0?`${pct(-q[0],0)} higher`:'about the same';
+ $('proofTitle').textContent=s[1]>0?`It cut avoidable cost by ${pct(s[0],0)} against the usual approach`:'At this setting it does not clearly beat the usual approach';
+ $('proofText').textContent=`Test months ${mon(M.tested[0])} to ${mon(M.tested[1])}, with late space ${late} dearer. The usual approach books the forecast of the most accurate model. Against a plain average of all nine models, it was ${word(a)}. When late space costs about double, the plain average does slightly better.`;
+ svg.innerHTML=ticks(hi).map(t=>`<line x1="${left}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${left-8}" y="${y(t)+4}" text-anchor="end">${(t*100).toFixed(0)}%</text>`).join('')+R.map((r,i)=>W<560&&r!==cur&&(i%2||Math.abs(i-R.indexOf(cur))<2)?'':`<text x="${x(i)}" y="${H-10}" text-anchor="middle" class="${r===cur?'k':''}">+${Math.round((r.premium-1)*100)}%</text>`).join('')+`<line x1="${x(R.indexOf(cur))}" x2="${x(R.indexOf(cur))}" y1="14" y2="${H-30}" stroke="var(--soft)" stroke-dasharray="3 4"/>`+K.map(([k,c])=>`<path d="${R.map((r,i)=>(i?'L':'M')+x(i)+' '+y(r[k])).join('')}" fill="none" stroke="var(${c})" stroke-width="2"/>`+R.map((r,i)=>`<circle cx="${x(i)}" cy="${y(r[k])}" r="4" fill="var(${c})" stroke="var(--zone)" stroke-width="2"/>`).join('')).join('')+`<text x="${left}" y="10">Cost above perfect foresight, as a share of demand</text>`;
+ svg.onpointermove=e=>{const i=Math.max(0,Math.min(R.length-1,Math.round((e.clientX-svg.getBoundingClientRect().left-left-14)/(W-left-40)*(R.length-1)))),r=R[i];tip(e,`Late space +${Math.round((r.premium-1)*100)}%\nCommit Clock ${pct(r.pool)}\nMost accurate model ${pct(r.accuracy)}\nPlain average ${pct(r.average)}`)};svg.onpointerleave=hide;
+ $('proofTable').innerHTML='<tr><th>Late price</th><th>Commit Clock</th><th>Most accurate</th><th>Average</th><th>Saving vs most accurate, 90% range</th><th>Saving vs average, 90% range</th></tr>'+R.map(r=>`<tr><td>+${Math.round((r.premium-1)*100)}%</td><td>${pct(r.pool)}</td><td>${pct(r.accuracy)}</td><td>${pct(r.average)}</td>${[r.vs_accuracy,r.vs_average].map(q=>`<td>${pct(q[0],0)} (${pct(q[1],0)} to ${pct(q[2],0)})</td>`).join('')}</tr>`).join('');
+}
+function notes(){
+ const s=M.signal;$('signal').textContent=s?`Every rebuild tests whether ${s.name.toLowerCase()} would have improved the forecast. The error is ${pct(s.error_without)} without them and ${pct(s.error_with)} with them, so they are ${s.used?'used':'left out'}.`:'Exchange rates were unavailable at the last rebuild, so they were not tested.';
+ const g=M.ledger;$('ledgerTitle').textContent=g.scored?`${g.scored} of ${g.forecasts} published forecasts have been scored`:`${g.forecasts} forecasts are on record, waiting to be scored`;
+ $('ledgerText').textContent=`Each forecast is saved before its month happens and is never edited. The first were saved on ${g.first}. Results arrive about ten weeks after each month ends. In the backtest, the 80% range held the actual figure ${pct(M.coverage.reduce((a,b)=>a+b)/M.coverage.length,0)} of the time.`;
+ const nm=Object.fromEntries(M.lanes.map(l=>[l.code,l.name]));
+ $('ledger').innerHTML='<tr><th>Destination</th><th>Month</th><th>Saved</th><th>Forecast</th><th>Range</th><th>Actual</th></tr>'+led.slice(-240).map(r=>`<tr><td>${esc(nm[r.lane]||r.lane)}</td><td>${mon(r.target)}</td><td>${esc(r.made)}</td><td>${num(r.forecast)}</td><td>${num(r.low)} to ${num(r.high)}</td><td>${r.actual==null?'Not yet':num(r.actual)}</td></tr>`).join('');
+}
+const all=()=>{board();detail();proof()};
+const get=async f=>{let r=await fetch('data/'+f+'?t='+Math.floor(Date.now()/6e4)).catch(()=>null);if(!r?.ok)r=await fetch('data/'+f);if(!r.ok)throw Error(f);return r.json()};
+async function refresh(){try{V=await get('live.json')}catch{}live();if(M){board();detail()}}
+(async()=>{
+ try{M=await get('model.json')}catch{$('title').textContent='The forecast file did not load. Reload the page to try again.';return}
+ led=await get('ledger.json').catch(()=>[]);
+ const dec=add(M.data_through,M.lag);
+ $('through').textContent='Cargo data through '+mon(M.data_through);
+ $('month').innerHTML=M.leads.map(L=>`<option value="${L}">${mon(add(dec,L))}</option>`).join('');$('month').value=6;
+ $('lead2').innerHTML=M.leads.map(L=>`<option value="${L}">${L} month${L>1?'s':''}</option>`).join('');$('lead2').value=3;
+ $('late').max=M.premiums.length-1;$('late').value=M.premiums.indexOf(1.3);
+ lane=M.lanes[0];notes();await refresh();all();
+ for(const i of['month','late','rise'])$(i).addEventListener('input',all);$('lead2').addEventListener('input',proof);
+ $('board').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;lane=M.lanes.find(l=>l.code===b.dataset.c);board();detail();$('lane').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
+ let w=innerWidth;const ro=new ResizeObserver(()=>{if(innerWidth!==w){w=innerWidth;detail();proof()}});ro.observe(document.body);
+ setInterval(refresh,3e5);
+})();
+}</script></body></html>

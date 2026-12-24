@@ -1,0 +1,153 @@
+"""The Commit Clock model.
+
+1. Nine simple forecasters predict tonnes for every lane.
+2. Each forecaster is paired with a range of booking levels, from 70% to 120% of its forecast.
+3. Each pair is scored by regret: what that booking would have cost above perfect foresight.
+4. Pairs with low recent regret get more weight. The weighted average is the booking.
+5. Comparing regret at one to six months ahead gives the value of waiting, lane by lane.
+
+Every score uses only months that had been published when the decision was made.
+"""
+import numpy as np
+
+LAG = 3                      # In the month a decision is made, data is available for three months earlier.
+LEADS = (1, 2, 3, 4, 5, 6)   # Months between booking and departure.
+PREMIUMS = (1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2.0, 2.5, 3.0)  # Late space price / early space price.
+LEVELS = np.arange(0.70, 1.21, 0.05)
+# Sharpness and sharing were chosen on October 2020 to September 2023, before the backtest months.
+WINDOW, DECAY, SHARPNESS, SHARING = 30, 0.95, 20, 0.8
+START = 36                   # Months of history needed before the first forecast.
+TEST = 36                    # Months held out for the backtest.
+NAMES = ("latest month", "3-month average", "6-month average", "12-month average", "same month last year",
+         "last year with growth", "smoothed level", "seasonal, recent level", "seasonal, blended level")
+
+
+def forecasters(history, h):
+    """Nine forecasts of the value h steps after the end of history."""
+    y = np.asarray(history, float)
+    n = len(y)
+    last_year = y[n - 1 + h - 12 * int(np.ceil(h / 12))]
+    growth = np.clip(y[-6:].sum() / max(y[-18:-12].sum(), 1), 0.6, 1.6)
+    level = y[0]
+    for v in y[1:]:
+        level = 0.35 * v + 0.65 * level
+    month = np.arange(n) % 12
+    ratio = np.full(n, np.nan)
+    for i in range(max(12, n - 48), n):
+        ratio[i] = y[i] / max(y[i - 11:i + 1].mean(), 1)
+    season = np.array([np.nanmedian(ratio[month == m]) for m in range(12)])
+    season /= season.mean()
+    flat = y / season[month]
+    ahead = season[(n - 1 + h) % 12]
+    return np.array([y[-1], y[-3:].mean(), y[-6:].mean(), y[-12:].mean(), last_year, last_year * growth, level,
+                     flat[-3:].mean() * ahead, (flat[-3:].mean() + flat[-12:].mean()) / 2 * ahead])
+
+
+def regret(booked, demand, premium):
+    """Cost above perfect foresight, in tonnes at the early price. Unused space is wasted."""
+    return booked + premium * np.maximum(demand - booked, 0) - demand
+
+
+def forecast_cube(Y, h):
+    """Forecasts for target rows START+h .. N-1+h, shape (N+h, lanes, forecasters)."""
+    n, k = Y.shape
+    F = np.full((n + h, k, len(NAMES)), np.nan)
+    for t in range(START + h, n + h):
+        for j in range(k):
+            F[t, j] = forecasters(Y[:t - h + 1, j], h)
+    return F
+
+
+def known(t, h):
+    """Past targets whose outcomes were published when the forecast for t was made."""
+    return np.arange(max(START + h, t - h - WINDOW + 1), t - h + 1)
+
+
+def pool_booking(F, Y, t, h, premium):
+    """Regret-weighted booking for target t, one value per lane."""
+    past = known(t, h)
+    w = DECAY ** (past[-1] - past)
+    f, y = F[past], Y[past]
+    cost = (regret(f[..., None] * LEVELS, y[:, :, None, None], premium) * w[:, None, None, None]).sum(0)
+    cost /= (y * w[:, None]).sum(0)[:, None, None]
+    score = (1 - SHARING) * cost + SHARING * cost.mean(0, keepdims=True)      # Lanes borrow strength from each other.
+    z = np.exp(-SHARPNESS * (score - score.min((1, 2), keepdims=True)))
+    z /= z.sum((1, 2), keepdims=True)
+    return (F[t][..., None] * LEVELS * z).sum((1, 2))
+
+
+def accuracy_pick(F, Y, t, h):
+    """The usual approach: pick each lane's most accurate forecaster and book its forecast."""
+    past = known(t, h)
+    w = DECAY ** (past[-1] - past)
+    miss = (np.abs(F[past] - Y[past][..., None]) * w[:, None, None]).sum(0)
+    return F[t][np.arange(Y.shape[1]), miss.argmin(1)]
+
+
+def interval(F, Y, t, h, tail=0.1):
+    """An 80% range built from each lane's own past misses, widened for the small sample."""
+    past = known(t, h)
+    edge = max((tail * (len(past) + 1) - 1) / (len(past) - 1), 0)
+    ratio = Y[past] / np.maximum(F[past].mean(2), 1)
+    q = np.quantile(ratio, [edge, 1 - edge], axis=0)
+    mid = F[t].mean(1)
+    return mid, mid * q[0], mid * q[1]
+
+
+def backtest(Y, cubes, test=TEST):
+    """Regret by premium, lead, month and lane for the pool and two baselines."""
+    n, k = Y.shape
+    months = np.arange(n - test, n)
+    shape = (len(PREMIUMS), len(LEADS), test, k)
+    out = {m: np.zeros(shape) for m in ("pool", "accuracy", "average")}
+    miss, inside = np.zeros((len(LEADS), test, k)), np.zeros((len(LEADS), test, k))
+    for b, lead in enumerate(LEADS):
+        h = lead + LAG
+        F = cubes[h]
+        for c, t in enumerate(months):
+            pick = accuracy_pick(F, Y, t, h)
+            mid, lo, hi = interval(F, Y, t, h)
+            miss[b, c] = np.abs(mid - Y[t])
+            inside[b, c] = (Y[t] >= lo) & (Y[t] <= hi)
+            for a, p in enumerate(PREMIUMS):
+                out["pool"][a, b, c] = regret(pool_booking(F, Y, t, h, p), Y[t], p)
+                out["accuracy"][a, b, c] = regret(pick, Y[t], p)
+                out["average"][a, b, c] = regret(mid, Y[t], p)
+    return months, out, miss, inside
+
+
+def waiting_curve(pool_regret, volume):
+    """Regret per tonne by lead for each lane: half own record, half all lanes, never falling with lead."""
+    own = pool_regret.sum(1) / volume.sum(0)                         # leads x lanes
+    shared = pool_regret.sum((1, 2)) / volume.sum()
+    return np.maximum.accumulate(0.5 * own + 0.5 * shared[:, None], axis=0)
+
+
+def saving_range(better, worse, draws=2000, seed=7):
+    """Saving of one method over another, with a 90% bootstrap range over calendar months."""
+    b, w = better.sum(1), worse.sum(1)
+    pick = np.random.default_rng(seed).integers(0, len(b), (draws, len(b)))
+    s = 1 - b[pick].sum(1) / w[pick].sum(1)
+    return 1 - b.sum() / w.sum(), *np.quantile(s, [0.05, 0.95])
+
+
+def signal_gate(Y, F, h, signal):
+    """Would a live signal have improved the forecast? Returns error without it, with it, and the verdict.
+
+    signal[t, lane] must be known when the forecast for t was made; NaN where a lane has none.
+    """
+    n = len(Y)
+    base = F.mean(2)
+    r = np.log(np.maximum(Y, 1) / np.maximum(base[:n], 1))
+    plain = with_signal = total = 0.0
+    for t in range(n - TEST, n):
+        past = np.arange(START + h, t - h + 1)
+        x, e = signal[past].ravel(), r[past].ravel()
+        ok = np.isfinite(x) & np.isfinite(e)
+        beta = (x[ok] * e[ok]).sum() / (x[ok] ** 2).sum()
+        use = np.isfinite(signal[t])
+        adj = base[t, use] * np.exp(beta * signal[t, use])
+        plain += np.abs(base[t, use] - Y[t, use]).sum()
+        with_signal += np.abs(adj - Y[t, use]).sum()
+        total += Y[t, use].sum()
+    return plain / total, with_signal / total, with_signal < plain * 0.99

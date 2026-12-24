@@ -1,0 +1,153 @@
+"""Load T-100 with SQL, run the backtest, forecast, and write what the dashboard reads."""
+import datetime as dt
+import json
+import pathlib
+import zipfile
+
+import duckdb
+import numpy as np
+import pandas as pd
+import requests
+
+import model as m
+
+LANES = 18
+COUNTRY = dict(DE="Germany", KR="South Korea", JP="Japan", GB="United Kingdom", MX="Mexico", CA="Canada", CN="China",
+               BR="Brazil", TW="Taiwan", CO="Colombia", FR="France", NL="Netherlands", HK="Hong Kong", BE="Belgium",
+               TR="Türkiye", LU="Luxembourg", AE="United Arab Emirates", AU="Australia", IN="India", SG="Singapore",
+               CL="Chile", PE="Peru", EC="Ecuador", IE="Ireland", ES="Spain", IT="Italy", QA="Qatar", AR="Argentina",
+               CR="Costa Rica", PA="Panama", DO="Dominican Republic", CH="Switzerland", NZ="New Zealand")
+CURRENCY = dict(DE="EUR", FR="EUR", NL="EUR", BE="EUR", LU="EUR", GB="GBP", JP="JPY", KR="KRW", MX="MXN", CA="CAD",
+                CN="CNY", BR="BRL", HK="HKD", AU="AUD", IN="INR", SG="SGD", ES="EUR", IT="EUR", IE="EUR")
+
+
+def load(raw="work/raw"):
+    out = pathlib.Path("work/csv")
+    out.mkdir(parents=True, exist_ok=True)
+    for path in sorted(pathlib.Path(raw).glob("*.zip")):
+        with zipfile.ZipFile(path) as z:
+            biggest = max((i for i in z.infolist() if i.filename.lower().endswith(".csv")), key=lambda i: i.file_size)
+            (out / f"{path.stem}.csv").write_bytes(z.read(biggest))
+    db = duckdb.connect()
+    for name in ("market", "segment"):
+        db.execute(f"create table {name} as select * from read_csv('work/csv/{name}-*.csv', union_by_name = true)")
+    for name in ("lanes", "gateways"):
+        db.execute(pathlib.Path(f"sql/{name}.sql").read_text())
+    problems = db.execute(pathlib.Path("sql/quality.sql").read_text()).fetchall()
+    if problems:
+        raise SystemExit(f"Data quality checks failed: {problems[:10]}")
+    return db
+
+
+def exchange_rates(months):
+    """Three-month change in each currency against the dollar, by month. Empty if the feed is down."""
+    try:
+        reply = requests.get("https://api.frankfurter.dev/v1/2015-06-01..", timeout=40,
+                             params={"base": "USD", "symbols": ",".join(sorted(set(CURRENCY.values())))})
+        reply.raise_for_status()
+        rates = pd.DataFrame(reply.json()["rates"]).T.astype(float)
+    except Exception as err:
+        print("exchange rates unavailable:", type(err).__name__)
+        return None, None
+    rates.index = pd.to_datetime(rates.index)
+    monthly = np.log(rates.resample("MS").mean())
+    return (monthly - monthly.shift(3)).reindex(months), rates.index[-1].date().isoformat()
+
+
+def update_ledger(path, entries, actual):
+    """Forecasts are written once and never edited. Scores are added when DOT publishes the month."""
+    rows = json.loads(path.read_text()) if path.exists() else []
+    have = {(r["lane"], r["target"], r["data_through"]) for r in rows}
+    rows += [e for e in entries if (e["lane"], e["target"], e["data_through"]) not in have]
+    for r in rows:
+        if "actual" not in r and (r["lane"], r["target"]) in actual:
+            r["actual"] = actual[r["lane"], r["target"]]
+    path.write_text("[\n" + ",\n".join(json.dumps(r, separators=(",", ":")) for r in rows) + "\n]\n")
+    return rows
+
+
+def main(data="site/data"):
+    data = pathlib.Path(data)
+    data.mkdir(parents=True, exist_ok=True)
+    db = load()
+    frame = db.execute("select * from lanes").df()
+    frame["month"] = pd.to_datetime(frame["month"])
+    wide = {c: frame.pivot(index="month", columns="lane", values=c).fillna(0)
+            for c in ("tonnes", "freighter_tonnes", "freighter_payload")}
+    codes = list(wide["tonnes"].iloc[-12:].mean().sort_values(ascending=False).index[:LANES])
+    Y, months = wide["tonnes"][codes].values, wide["tonnes"].index
+    cubes = {h: m.forecast_cube(Y, h) for h in range(1, m.LAG + max(m.LEADS) + 1)}
+    tested, scores, miss, inside = m.backtest(Y, cubes)
+    volume = Y[tested]
+    n = len(Y)
+    ahead = pd.date_range(months[-1], periods=max(cubes) + 1, freq="MS")[1:]
+    text = lambda d: d.strftime("%Y-%m")
+
+    mids = {h: m.interval(cubes[h], Y, n - 1 + h, h) for h in cubes}
+    books = {(h, p): m.pool_booking(cubes[h], Y, n - 1 + h, h, p) for h in cubes if h > m.LAG for p in m.PREMIUMS}
+    curves = [m.waiting_curve(scores["pool"][a], volume) for a in range(len(m.PREMIUMS))]
+
+    change, fx_day = exchange_rates(months.append(ahead))
+    gate = None
+    if change is not None:
+        h = m.LAG + 1
+        signal = np.full((n + h, len(codes)), np.nan)
+        for j, c in enumerate(codes):
+            if c in CURRENCY:
+                # A booking made one month ahead sees exchange rates up to the month before it.
+                signal[2:, j] = change[CURRENCY[c]].values[:n + h - 2]
+        plain, with_fx, passed = m.signal_gate(Y, cubes[h], h, signal)
+        gate = dict(name="Exchange rates", through=fx_day, error_without=round(float(plain), 4),
+                    error_with=round(float(with_fx), 4), used=bool(passed))
+
+    gates = db.execute("select lane, airport, tonnes, share from gateways order by tonnes desc").df()
+    lanes = []
+    for j, c in enumerate(codes):
+        g = gates[(gates.lane == c)]
+        top = g[g.share >= 0.02]
+        tail = slice(-48, None)
+        fp = wide["freighter_payload"][c].iloc[-12:].sum()
+        lanes.append(dict(
+            code=c, name=COUNTRY.get(c, c),
+            history=[round(v) for v in Y[tail, j]],
+            freighter_payload=[round(v) for v in wide["freighter_payload"][c].values[tail]],
+            freighter_fill=round(wide["freighter_tonnes"][c].iloc[-12:].sum() / fp, 3) if fp else None,
+            forecast=[[round(mids[h][i][j]) for i in range(3)] for h in cubes],
+            book=[[round(books[h, p][j]) for p in m.PREMIUMS] for h in cubes if h > m.LAG],
+            regret=[[round(curves[a][b, j], 5) for a in range(len(m.PREMIUMS))] for b in range(len(m.LEADS))],
+            miss=[round(miss[b, :, j].sum() / volume[:, j].sum(), 4) for b in range(len(m.LEADS))],
+            gateways={r.airport: round(r.tonnes / 365, 2) for r in top.itertuples()}))
+
+    total = volume.sum()
+    table = []
+    for a, p in enumerate(m.PREMIUMS):
+        for b, lead in enumerate(m.LEADS):
+            row = dict(premium=p, lead=lead)
+            for k, v in scores.items():
+                row[k] = round(v[a, b].sum() / total, 5)
+            for k in ("accuracy", "average"):
+                row[f"vs_{k}"] = [round(x, 4) for x in m.saving_range(scores["pool"][a, b], scores[k][a, b])]
+            table.append(row)
+    now = dt.datetime.now(dt.timezone.utc)
+    result = dict(
+        built=now.isoformat(timespec="seconds"), data_through=text(months[-1]),
+        history_months=[text(d) for d in months[-48:]], forecast_months=[text(d) for d in ahead],
+        lag=m.LAG, leads=m.LEADS, premiums=m.PREMIUMS, tested=[text(months[tested[0]]), text(months[tested[-1]])],
+        coverage=[round(inside[b].mean(), 3) for b in range(len(m.LEADS))],
+        error=[round(miss[b].sum() / total, 4) for b in range(len(m.LEADS))],
+        backtest=table, signal=gate, lanes=lanes)
+    p = m.PREMIUMS.index(1.5)
+    entries = [dict(made=now.date().isoformat(), data_through=result["data_through"], lane=l["code"],
+                    target=result["forecast_months"][m.LAG + b], lead=lead, forecast=l["forecast"][m.LAG + b][0],
+                    low=l["forecast"][m.LAG + b][1], high=l["forecast"][m.LAG + b][2], book=l["book"][b][p])
+               for l in lanes for b, lead in enumerate(m.LEADS)]
+    actual = {(c, text(d)): round(wide["tonnes"][c][d]) for c in codes for d in months}
+    ledger = update_ledger(data / "ledger.json", entries, actual)
+    result["ledger"] = dict(forecasts=len(ledger), scored=sum("actual" in r for r in ledger),
+                            first=ledger[0]["made"])
+    (data / "model.json").write_text(json.dumps(result, separators=(",", ":")))
+    print("lanes", len(lanes), "through", result["data_through"], "signal", gate)
+
+
+if __name__ == "__main__":
+    main()
