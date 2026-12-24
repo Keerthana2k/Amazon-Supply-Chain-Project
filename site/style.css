@@ -43,3 +43,5 @@ summary{cursor:pointer;min-height:44px;padding-top:12px;font-weight:500}
 .words td{white-space:normal;text-align:left;vertical-align:top;min-width:190px;line-height:1.45}.words td:first-child{font-weight:600;min-width:120px}.words th{text-align:left}
 @media(max-width:900px){.stage{height:auto;min-height:0;display:flex;flex-direction:column}.globe{position:relative;inset:auto;height:min(92vw,520px);order:2}.over{position:static;width:auto;margin:0;padding:16px 16px 0;order:1}.foot{position:static;padding:8px 16px 20px;order:3}.card{order:4}.stages{grid-template-columns:repeat(3,minmax(0,1fr))}.stages button{padding:8px 10px}.top,.two,.real,.split{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}}
 .key .c0::before{width:10px;height:10px;border-radius:50%}
+.k-web{--c:#6f82c4}.inbox{max-height:470px;overflow-y:auto;overscroll-behavior:auto}.inbox .log,.inbox button{grid-template-columns:62px minmax(0,1fr)}#network .split .top{align-items:center;margin-bottom:10px}#network .top h3{align-self:end}
+.over>.speed button{font-size:14px;line-height:1.15;padding:0 7px}

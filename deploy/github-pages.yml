@@ -16,7 +16,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -36,6 +36,7 @@ jobs:
           path: |
             work/raw
             work/chronos-2
+            work/network
           key: t100-${{ github.run_id }}
           restore-keys: t100-
       - if: env.FULL == 'true'
@@ -47,7 +48,7 @@ jobs:
           python pipeline/run_model.py
           git config user.name "commit-clock"
           git config user.email "actions@users.noreply.github.com"
-          git add site/data/model.json site/data/ledger.json
+          git add site/data/model.json site/data/network.json site/data/ledger.json
           git diff --cached --quiet || (git commit -m "Daily forecast update" && git push)
       - uses: actions/cache@v4              # Remembers when each airline was last seen at a US airport.
         with:

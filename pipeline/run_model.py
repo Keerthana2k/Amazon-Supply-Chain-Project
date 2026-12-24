@@ -13,6 +13,7 @@ import requests
 import ai
 import airlines
 import model as m
+import network
 
 LANES = 18
 COUNTRY = dict(DE="Germany", KR="South Korea", JP="Japan", GB="United Kingdom", MX="Mexico", CA="Canada", CN="China",
@@ -87,6 +88,7 @@ def silent_airlines(db, wide, codes):
 
 
 def main(data="site/data", pipeline=None):
+    pipeline = pipeline or ai.load()
     data = pathlib.Path(data)
     data.mkdir(parents=True, exist_ok=True)
     db = load()
@@ -98,7 +100,7 @@ def main(data="site/data", pipeline=None):
     Y, months = wide["tonnes"][codes].values, wide["tonnes"].index
     cubes = {h: m.forecast_cube(Y, h) for h in range(1, m.LAG + max(m.LEADS) + 1)}
     n, levels = len(Y), ai.QUANTILES
-    brain = ai.quantile_cubes(Y, max(cubes), m.START, pipeline or ai.load())
+    brain = ai.quantile_cubes(Y, max(cubes), m.START, pipeline)
     tested, scores, miss, inside = m.backtest(Y, cubes, brain, levels)
     volume = Y[tested]
     ahead = pd.date_range(months[-1], periods=max(cubes) + 1, freq="MS")[1:]
@@ -162,7 +164,7 @@ def main(data="site/data", pipeline=None):
     now = dt.datetime.now(dt.timezone.utc)
     known = airportsdata.load("IATA")
     used = {l["arrives"] for l in lanes} | {a for l in lanes for a in (*l["gateways"], *l["spare"])}
-    places = {a: dict(at=[round(known[a]["lat"], 2), round(known[a]["lon"], 2)], city=known[a]["city"])
+    places = {a: dict(at=[round(known[a]["lat"], 2), round(known[a]["lon"], 2)], city=network.CITY.get(a, known[a]["city"]))
               for a in sorted(used) if a in known}
     result = dict(
         built=now.isoformat(timespec="seconds"), data_through=text(months[-1]),
@@ -184,6 +186,7 @@ def main(data="site/data", pipeline=None):
                             first=ledger[0]["made"])
     (data / "model.json").write_text(json.dumps(result, separators=(",", ":")))
     print("lanes", len(lanes), "through", result["data_through"], "signal", gate)
+    network.write(db, airlines.name, data, pipeline)
 
 
 if __name__ == "__main__":

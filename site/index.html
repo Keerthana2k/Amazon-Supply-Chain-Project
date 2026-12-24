@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Commit Clock</title>
-<meta name="claude:search" content="A live 3D globe and AI forecast for US export air cargo. It shows real cargo aircraft, airport delays and planned flows to 18 countries, and says how much aircraft space to book and whether to book now or wait. People change two prices, pick a country, close an airport to test a disruption, and see each step behind the forecast. Also a capacity planning or control tower simulator. A simulated view follows sample containers from truck to delivery, follows one parcel through about 30 scans, and shows how scans update the forecast.">
+<meta name="claude:search" content="A live 3D globe and AI forecast for US export air cargo. It shows real cargo aircraft, airport delays and planned flows to 18 countries, and says how much aircraft space to book and whether to book now or wait. It also plans every US airport to country route, about 4,000 plans, and lists the few worth checking each month. People change two prices, pick a country, close an airport to test a disruption, and see each step behind the forecast. Also a capacity planning or control tower simulator. A simulated view follows sample containers from truck to delivery, follows one parcel through about 30 scans, and shows how scans update the forecast.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -13,7 +13,7 @@
   </div>
   <div class="over">
     <header><b>Commit Clock</b><span id="live">Loading live feeds</span></header>
-    <div class="speed" role="group" aria-label="What the globe shows"><button id="vLive" aria-pressed="true">Live aircraft</button><button id="vTrack" aria-pressed="false">Track containers (simulated)</button></div>
+    <div class="speed" role="group" aria-label="What the globe shows"><button id="vLive" aria-pressed="true">Live aircraft</button><button id="vNet" aria-pressed="false">Whole network</button><button id="vTrack" aria-pressed="false">Containers (simulated)</button></div>
     <h1 id="title">US export air cargo: how much space to book, and when</h1>
     <div class="controls" id="controls">
       <label for="month">Departure month<select id="month"></select></label>
@@ -21,6 +21,7 @@
       <label for="rise"><span>Early price rises <output id="riseOut"></output> a month</span><input id="rise" type="range" min="0" max="1.5" step="0.05" value="0.3"></label>
     </div>
     <div class="card" id="card"></div>
+    <div class="card" id="netCard" hidden></div>
     <div class="card" id="track" hidden>
       <div class="picks"><label for="lane2">Destination<select id="lane2"></select></label><label for="box">Container<select id="box"></select></label></div>
       <p class="warn" id="trackNote" hidden></p><button class="act" id="reopen" hidden>Reopen the airport</button>
@@ -30,12 +31,31 @@
   </div>
   <div class="foot">
     <div class="key" data-view="live"><span class="k-now">Book now</span><span class="k-wait">Can wait</span><span class="k-delay">Airport delay or test closure</span><span class="k-plane">Cargo aircraft</span></div>
+    <div class="key" data-view="net" hidden><span class="k-delay">Plan to check</span><span class="k-web">Every other route</span></div>
     <div class="key" data-view="track" hidden><span class="k-box">Container</span><span class="k-bad">Late or missing a scan</span><span class="k-plane">Simulated flight</span></div>
     <p id="sky"></p>
     <div class="speed" role="group" aria-label="Simulation speed" data-view="track" hidden><button id="s0" aria-pressed="false">Pause</button><button id="s1" aria-pressed="true">1 hour a second</button><button id="s6" aria-pressed="false">6 hours a second</button></div>
     <div class="speed" role="group" aria-label="Aircraft speed" data-view="live"><button id="x1" aria-pressed="true">Real speed</button><button id="x60" aria-pressed="false">60 times faster</button></div>
   </div>
 </section>
+
+<section class="band deep" id="network"><div class="in">
+  <div><h2 id="netTitle"></h2><p class="soft" id="netText" style="margin-top:10px"></p></div>
+  <ol class="flow" id="loop"></ol>
+  <div class="split">
+    <div><div class="top"><h3>Plans to check now</h3><label for="share"><span>Check <output id="shareOut"></output> of plans</span><input id="share" type="range" min="0" step="1"></label></div>
+      <p class="soft" id="inboxText"></p><ol class="log inbox" id="inbox" tabindex="0" aria-label="Plans to check"></ol><p class="small soft" id="inboxMore"></p></div>
+    <div class="pair"><h3 id="planTitle"></h3><p class="soft" id="planText"></p><svg id="zone" height="116" role="img" aria-label="The current plan, the safe zone and the suggested change"></svg>
+      <div class="key"><span class="c1b">Safe zone: leave a plan here alone</span></div><p class="warn" id="planWarn" hidden></p>
+      <div class="row"><button class="act" id="doChange" aria-pressed="false"></button><button class="act" id="doKeep" aria-pressed="false">Keep the plan</button></div>
+      <div class="row"><button class="act" id="showNet">Show on the globe</button><button class="act" id="saveList">Export list to Excel</button></div>
+      <p class="small soft">Your choices stay in this browser.</p></div>
+  </div>
+  <div class="real"><div><h3 id="curveTitle"></h3><p class="soft" id="curveText" style="margin-top:8px"></p></div><div class="bars wideName" id="curveKeep"></div></div>
+  <svg id="curve" height="320" role="img" aria-label="Share of the saving kept against the share of plans checked, for four ways of picking plans"></svg>
+  <div class="key"><span class="c1">Biggest expected saving</span><span class="c2">Biggest forecast change</span><span class="c3">Biggest routes</span><span class="c4">Picked at random</span></div>
+  <p class="small soft">It was weaker on the three years before that, which include the pandemic. Checking 1% of plans then kept 57% of the saving (50% to 64%), and checking 5% kept 90%. The changes saved about 115,000 tonnes, when 189,000 were expected. Picking by expected saving still beat the other ways of picking. The test assumes that late space costs 30% more, that the early price rises 0.3% a month, and that releasing space loses 10% of its price. The plans shown are what this system would hold today if it had run all along. They are not any company's bookings. A line slightly above 100% means that making every small change was not always right.</p>
+</div></section>
 
 <section class="band" id="how"><div class="in">
   <div class="top"><div><h2 id="howTitle"></h2><p class="soft" id="howText"></p></div><label for="lane">Destination<select id="lane"></select></label></div>
@@ -80,8 +100,8 @@
 <section class="band deep" id="amazon"><div class="in">
   <div><h2>Amazon's own workflow is far bigger than this</h2><p class="soft" style="margin-top:10px">This page covers one decision: how much export space to book, and when. Amazon's published work shows the same ideas at a much larger scale. Its internal export tools are not public, so this compares only what it has written about.</p></div>
   <div class="scroll"><table class="words"><tr><th>Step</th><th>What Amazon has published</th><th>What this page does</th></tr>
-    <tr><td>Forecast demand</td><td>Its own AI models predict a range for each product and region. The <a href="https://www.aboutamazon.com/news/operations/amazon-ai-innovations-delivery-forecasting-robotics">newest one</a> also reads weather and holidays. An <a href="https://www.amazon.science/latest-news/the-history-of-amazons-forecasting-algorithm">earlier one</a> is called MQTransformer.</td><td>Chronos-2, an <a href="https://www.amazon.science/blog/introducing-chronos-2-from-univariate-to-universal-forecasting">open model from Amazon</a> with 120 million parameters. It predicts a range for each of 18 countries, by month.</td></tr>
-    <tr><td>Plan the network</td><td>Designs are <a href="https://www.amazon.science/blog/navigating-uncertainty-in-amazons-middle-mile-network">tested against hundreds of possible futures</a>, with truck times worked out to 15 minutes and millions of yes-or-no choices.</td><td>One choice per country and month: how much space, and when to book it. The range stands in for the possible futures.</td></tr>
+    <tr><td>Forecast demand</td><td>Its own AI models predict a range for each product and region. The <a href="https://www.aboutamazon.com/news/operations/amazon-ai-innovations-delivery-forecasting-robotics">newest one</a> also reads weather and holidays. An <a href="https://www.amazon.science/latest-news/the-history-of-amazons-forecasting-algorithm">earlier one</a> is called MQTransformer.</td><td>Chronos-2, an <a href="https://www.amazon.science/blog/introducing-chronos-2-from-univariate-to-universal-forecasting">open model from Amazon</a> with 120 million parameters. It predicts a range for each of 18 countries, and for every route in the whole network, by month.</td></tr>
+    <tr><td>Plan the network</td><td>Designs are <a href="https://www.amazon.science/blog/navigating-uncertainty-in-amazons-middle-mile-network">tested against hundreds of possible futures</a>, with truck times worked out to 15 minutes and millions of yes-or-no choices.</td><td>One booking for each route and month, about 4,000 in all. The range stands in for the possible futures. Only the plans worth changing go to a person.</td></tr>
     <tr><td>Plan flights</td><td>More than a dozen <a href="https://www.amazon.science/latest-news/how-amazons-middle-mile-team-helps-packages-make-the-journey-to-your-doorstep">models</a> cover flight schedules, package flows, maintenance and recovery from delays.</td><td>Airport delays and closures show which cargo is exposed, and where empty space flew before.</td></tr>
     <tr><td>Track and correct</td><td>Every item is scanned through the building. For some packages, <a href="https://www.amazon.com/gp/help/customer/display.html?nodeId=GU9B4LE26DKWVQTN">a map</a> shows the driver on delivery day.</td><td>Simulated scans narrow the month's forecast and the delivery date. Real scans would plug in here.</td></tr>
     <tr><td>Learn from results</td><td>Models are trained on the same measure they are judged by.</td><td>Methods are judged by the cost of the booking they lead to. Saved forecasts are scored when official figures arrive.</td></tr></table></div>

@@ -80,6 +80,8 @@ export function createGlobe(box, {onLane, onAirport, onHover, onBox, onDrag}) {
   const roads = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({color: 0x9ff0cf, transparent: true, opacity: .55}));
   const pin = document.createElement('div'); pin.className = 'pin'; pin.hidden = true; box.append(pin);
   halo.visible = roads.visible = false; scene.add(boxes, halo, roads);
+  const web = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending}));
+  web.visible = false; web.frustumCulled = false; scene.add(web);
   const paths = new Map(), GOOD = new T.Color('#4fe0ae'), BAD = new T.Color('#ff7a52');
   let cargo = null, shown = [], chosen = null, follow = false;
 
@@ -115,6 +117,19 @@ export function createGlobe(box, {onLane, onAirport, onHover, onBox, onDrag}) {
       e.onclick = () => onLane(l.code);
       labels.append(e); l.el = e; l.v = place(...l.to, 1.012);
     }
+  }
+
+  // Every route in the network as one set of thin lines. Heavier routes are brighter.
+  function setWeb(routes) {
+    web.visible = !!routes; web.geometry.dispose(); web.geometry = new T.BufferGeometry();
+    const at = [], tint = [];
+    for (const [from, to, t] of routes || []) {
+      const a = place(...from), b = place(...to), far = a.angleTo(b), s = Math.sin(far) || 1, glow = Math.min(.75, .07 + Math.sqrt(t) / 130), n = 28;
+      const point = u => a.clone().multiplyScalar(Math.sin((1 - u) * far) / s).addScaledVector(b, Math.sin(u * far) / s).setLength(1.003 + far * .13 * Math.sin(Math.PI * u));
+      let last = point(0);
+      for (let i = 1; i <= n; i++) { const next = point(i / n); at.push(...last, ...next); tint.push(.42 * glow, .56 * glow, glow, .42 * glow, .56 * glow, glow); last = next; }
+    }
+    web.geometry.setAttribute('position', new T.Float32BufferAttribute(at, 3)); web.geometry.setAttribute('color', new T.Float32BufferAttribute(tint, 3));
   }
 
   function setAirports(list) {
@@ -195,7 +210,7 @@ export function createGlobe(box, {onLane, onAirport, onHover, onBox, onDrag}) {
   function nearest(e) {
     const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
     let best = null, near = 15;
-    for (const [kind, list] of [['box', shown], ['airport', airports], ['plane', cargo ? [] : planes]]) for (const q of list) {
+    for (const [kind, list] of [['box', shown], ['airport', airports], ['plane', cargo || web.visible ? [] : planes]]) for (const q of list) {
       if (!q.v || !seen(q.v)) continue;
       const [a, c] = flat(q.v), d = Math.hypot(a - x, c - y) + (kind === 'airport' ? 1 : 0);
       if (d < near) { near = d; best = {kind, item: q}; }
@@ -218,6 +233,10 @@ export function createGlobe(box, {onLane, onAirport, onHover, onBox, onDrag}) {
     follow = false;
     const to = place(Math.max(-35, Math.min(55, at[0])), at[1]).multiplyScalar(distance);
     if (instant || still) { camera.position.copy(to); look.update(); fly = null; } else fly = {from: camera.position.clone(), to, start: performance.now()};
+  }
+  function route(a, b) {                                      // Turn to the middle of a route.
+    const m = place(...a).add(place(...b)).normalize();
+    focus([Math.asin(m.y) / RAD, Math.atan2(m.z, -m.x) / RAD - 180]);
   }
   function zoom(f) { distance = Math.max(1.9, Math.min(6.5, camera.position.length() * f)); camera.position.setLength(distance); look.update(); }
 
@@ -242,13 +261,13 @@ export function createGlobe(box, {onLane, onAirport, onHover, onBox, onDrag}) {
       camera.position.copy(fly.from.clone().normalize().lerp(fly.to.clone().normalize(), e).setLength(T.MathUtils.lerp(fly.from.length(), distance, e)));
       if (k === 1) fly = null;
     }
-    look.update(); if (cargo) moveBoxes(); else movePlanes(now);
+    look.update(); if (cargo) moveBoxes(); else if (web.visible) fleet.count = 0; else movePlanes(now);
     if (!still) {
       for (const f of flows.children) f.material.uniforms.t.value = t / 2600;
       for (const r of ports.children) if (r.userData.pulse) { const k = t / 1700 % 1; r.scale.setScalar(1 + 1.4 * k); r.material.opacity = 1 - k; }
     }
     draw.render(scene, camera); setLabels();
   });
-  return {setLanes, setAirports, setPlanes: p => { planes = p; }, setClock: f => { clock = f; }, focus, zoom,
+  return {setLanes, setAirports, setPlanes: p => { planes = p; }, setClock: f => { clock = f; }, focus, route, zoom, setWeb,
     setCargo, choose: (id, go) => { chosen = id; follow = go; if (go) fly = null; }};
 }

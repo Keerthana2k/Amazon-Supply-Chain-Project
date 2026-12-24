@@ -2,11 +2,11 @@
 
 ## Goal
 
-A public, live dashboard for US export air cargo. For each destination country it answers two questions: how much space to book, and whether to book now or wait. The main view is a live 3D globe, but the focus is the forecast and how it was made. It should be novel, honest about its limits, and easy to explain aloud in two minutes.
+A public, live dashboard for US export air cargo. For each destination country it answers two questions: how much space to book, and whether to book now or wait. It plans the whole US network (682 routes, about 4,000 open plans) and finds the few plans worth a person's time. The main view is a live 3D globe, but the focus is the forecast and how it was made. It should be novel, honest about its limits, and easy to explain aloud in two minutes.
 
 ## Scope for January 2, 2027
 
-In: the simulated container tracking (built), the hosted globe and forecast page, scheduled updates, an Excel version of the board, a one-page memo, and a two-minute walkthrough.
+In: the whole-network workflow (built), the simulated container tracking (built), the hosted globe and forecast page, scheduled updates, an Excel version of the board, a one-page memo, and a two-minute walkthrough.
 Out: training or adding more models, logins, paid data, a move to AWS. Stop adding features on December 29.
 
 ## Decisions already made
@@ -20,6 +20,7 @@ Out: training or adding more models, logins, paid data, a move to AWS. Stop addi
 - The section comparing this with Amazon uses only what Amazon has published, with links. Its internal export tools are not public. Do not guess at them.
 - Scans adjust space inside the month. They do not change the monthly forecast. The one real result here is the value of fresher data, below.
 - Tested on the development months and rejected: filling in silent airlines, correcting recent bias, and widening ranges lane by lane. None helped consistently, so do not retry them without a new reason.
+- Whole network (`pipeline/network.py`, `site/network.js`): plans are ranked by the expected saving of changing them. This is the workflow idea to lead with. Reviewers' choices stay in the browser and are not scored. The plans are practice plans, never a company's bookings.
 - The ledger (`site/data/ledger.json`) is append-only. Never edit or delete a saved forecast. Only add the actual figure.
 - The site is plain HTML with no build step. three.js is saved in `site/vendor/`.
 
@@ -31,6 +32,8 @@ Out: training or adding more models, logins, paid data, a move to AWS. Stop addi
 4. Regret = booked + premium x shortfall - demand. Unused space is wasted.
 5. Regret at one to six months ahead gives the value of waiting. The page compares it with the price rise the reader sets.
 6. The ledger saves the AI booking and the rival booking, to be scored when official figures arrive.
+
+Whole network: each plan is made six months ahead and has a safe zone. Below it, buying more pays. Above it, releasing pays. Each month `review` finds the best change to every plan and its expected saving, and `replay` tests which plans a person should check.
 
 Do not tune anything on the test months, October 2023 to September 2026.
 
@@ -44,6 +47,8 @@ Container tracking: the hidden total is drawn from the AI's range. Each day's sc
 - Its single best guess was no more accurate than that average. The gain comes from knowing the range.
 - The 80% range held the actual figure 77% to 80% of the time.
 - Fresher data (`value_of_fresh_data` in `pipeline/model.py`): if last month's cargo were already known, avoidable cost one month ahead would fall by 15% (90% range 8% to 20%), and six months ahead by 6% (4% to 9%). Late space 30% dearer, same test months. It assumes tracking counts the same cargo as the official data.
+- Whole network, 36 test months, late space 30% dearer, price rise 0.3% a month, 10% lost on released space: changing every plan worth changing cut avoidable cost by 13% (11% to 15%). Checking 1% of plans by expected saving kept 89% of that (81% to 97%), against 59% for the biggest forecast changes, 9% for the biggest routes and 2% at random.
+- On October 2020 to September 2023 the same 1% kept 57% (50% to 64%), against 27% for the biggest forecast changes. Always say so with the 89%.
 - Call it a new combination of known ideas, not a first.
 
 ## Data caveats
@@ -74,7 +79,7 @@ Rerun the tests after changing anything in `pipeline/`. `test_no_peeking` and `t
 
 ## Status
 
-Done: data pipeline, SQL quality checks, AI model and rival, backtest, globe page, simulated container tracking, tests, and a draft update job in `deploy/github-pages.yml`.
+Done: data pipeline, SQL quality checks, AI model and rival, backtest, globe page, whole-network view and workflow, simulated container tracking, tests, and a draft update job in `deploy/github-pages.yml`.
 Not switched on: the update job runs only once it is copied to `.github/workflows/update.yml` and GitHub Pages is enabled with GitHub Actions as the source. It has never run, so check that the DOT, FAA and adsb.lol sites accept requests from GitHub.
 Next, in order: first hosted run, Excel version, one-page memo, walkthrough.
 

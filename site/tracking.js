@@ -126,10 +126,7 @@ export function createTracking({M, lane, lead, late, target, range, booked, glob
 
   function draw() { build(); day = now(); learn(); fresh(); often(); detail(); if (on) panel(); }
   function toggle(next) {
-    on = next; $('track').hidden = !on; $('controls').hidden = $('card').hidden = on;
-    $('vLive').setAttribute('aria-pressed', !on); $('vTrack').setAttribute('aria-pressed', on);
-    for (const e of document.querySelectorAll('[data-view]')) e.hidden = (e.dataset.view === 'track') !== on;
-    $('top').classList.toggle('tracking', on);
+    on = next;
     if (on) { id = null; show(); play(matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1); panel(); } else { play(0); globe()?.setCargo(null); }
   }
   const inside = createInside({M, num, esc, tip});
