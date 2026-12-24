@@ -92,7 +92,7 @@ Reviewing only exceptions is common practice, and so is planning by cost. Rankin
 
 ## Hosting
 
-`deploy/github-pages.yml` is a scheduled update job for GitHub. It is not switched on yet. To use it, enable Pages with GitHub Actions as the source, then copy the file to `.github/workflows/update.yml`.
+`.github/workflows/update.yml` refreshes the live feeds every 30 minutes and the forecast once a day, then puts the page on GitHub Pages at https://keerthana2k.github.io/Amazon-Supply-Chain-Project/. GitHub Pages must use GitHub Actions as its source.
 
 ## Credits
 

@@ -79,8 +79,8 @@ Rerun the tests after changing anything in `pipeline/`. `test_no_peeking` and `t
 
 ## Status
 
-Done: data pipeline, SQL quality checks, AI model and rival, backtest, globe page, whole-network view and workflow, simulated container tracking, tests, and a draft update job in `deploy/github-pages.yml`.
-Not switched on: the update job runs only once it is copied to `.github/workflows/update.yml` and GitHub Pages is enabled with GitHub Actions as the source. It has never run, so check that the DOT, FAA and adsb.lol sites accept requests from GitHub.
+Done: data pipeline, SQL quality checks, AI model and rival, backtest, globe page, whole-network view and workflow, simulated container tracking, tests, and the update job in `.github/workflows/update.yml`.
+Hosting: the page address is https://keerthana2k.github.io/Amazon-Supply-Chain-Project/. It needs a public repository and GitHub Pages set to GitHub Actions. On the first runs, check that the DOT, FAA and adsb.lol sites accept requests from GitHub.
 Next, in order: first hosted run, Excel version, one-page memo, walkthrough.
 
 ## Working rules
