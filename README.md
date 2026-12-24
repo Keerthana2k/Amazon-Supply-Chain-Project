@@ -21,6 +21,8 @@ Nobody can recheck 4,000 plans a month, so the workflow finds the few that matte
 4. **Ask** a person about the plans with the biggest expected savings, 34 this month. Leave the rest alone.
 5. **Decide.** The person changes or keeps each plan and can export the list to Excel.
 
+`analysis/excel.py` puts every open plan in an [Excel workbook](site/commit-clock.xlsx) with live formulas, lookups and a pivot table. It is rebuilt by hand when new cargo data arrives, about once a month.
+
 ## The page
 
 The page shows this on a live 3D globe with real cargo aircraft, airport delays and sunlight. Those show today's exposure. They do not change the monthly forecast.

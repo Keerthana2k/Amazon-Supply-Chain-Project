@@ -45,3 +45,4 @@ summary{cursor:pointer;min-height:44px;padding-top:12px;font-weight:500}
 .key .c0::before{width:10px;height:10px;border-radius:50%}
 .k-web{--c:#6f82c4}.inbox{max-height:470px;overflow-y:auto;overscroll-behavior:auto}.inbox .log,.inbox button{grid-template-columns:62px minmax(0,1fr)}#network .split .top{align-items:center;margin-bottom:10px}#network .top h3{align-self:end}
 .over>.speed button{font-size:14px;line-height:1.15;padding:0 7px}
+.get{display:grid;place-items:center;text-decoration:none;color:inherit}

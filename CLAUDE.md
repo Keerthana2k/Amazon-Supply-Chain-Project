@@ -80,8 +80,9 @@ Rerun the tests after changing anything in `pipeline/`. `test_no_peeking` and `t
 ## Status
 
 Done: data pipeline, SQL quality checks, AI model and rival, backtest, globe page, whole-network view and workflow, simulated container tracking, tests, and the update job in `.github/workflows/update.yml`.
-Hosting: the page address is https://keerthana2k.github.io/Amazon-Supply-Chain-Project/. It needs a public repository and GitHub Pages set to GitHub Actions. On the first runs, check that the DOT, FAA and adsb.lol sites accept requests from GitHub.
-Next, in order: first hosted run, Excel version, one-page memo, walkthrough.
+Hosting: the page address is https://keerthana2k.github.io/Amazon-Supply-Chain-Project/. It went live on December 24, 2026. FAA, weather and adsb.lol accept requests from GitHub.
+Excel: `analysis/excel.py` builds `site/commit-clock.xlsx`. Rebuild it by hand when `data_through` changes, then recalculate it in LibreOffice or Excel and save, so that the values show everywhere.
+Next, in order: one-page memo, walkthrough.
 
 ## Working rules
 
