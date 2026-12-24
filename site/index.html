@@ -46,14 +46,20 @@
   <p class="small soft">Empty space is what freighters from other US airports to the same country flew with, on average, over the last 12 months. It was not necessarily for sale, and moving cargo to another airport by road takes time.</p>
 </div></section>
 
-<section class="band"><div class="in">
+<section class="band" id="alarm"><div class="in">
+  <div><h2 id="alarmTitle"></h2><p class="soft" id="alarmText" style="margin-top:10px"></p></div>
+  <div class="scroll"><table id="alarmTable"></table></div>
+  <p class="small soft">Usual cargo is the airline's monthly average over its last year of reports. A sighting is an aircraft below 12,000 feet within 40 km of a US airport. It shows that the airline still flies here, not that it carried export cargo. The Department of Transportation has not confirmed any missing report.</p>
+</div></section>
+
+<section class="band deep"><div class="in">
   <div class="top"><div><h2 id="proofTitle"></h2><p class="soft" id="proofText"></p></div><label for="lead2">Booked this far ahead<select id="lead2"></select></label></div>
   <svg id="proof" height="330" role="img" aria-label="Avoidable cost by late price for four methods"></svg>
   <div class="key"><span class="c1">AI range, priced by risk</span><span class="c2">Nine simple models, weighted by cost</span><span class="c3">Average of the nine</span><span class="c4">Most accurate simple model</span></div>
   <details><summary>Show the numbers</summary><div class="scroll"><table id="proofTable"></table></div></details>
 </div></section>
 
-<section class="band deep"><div class="in">
+<section class="band"><div class="in">
   <h2>How it runs, from raw data to a scored decision</h2>
   <ol class="flow" id="flow"></ol>
   <div class="two">
@@ -64,13 +70,13 @@
       <li>Actual prices, contracts or space for sale. The two prices above are yours to set.</li>
       <li>One company's volumes. Figures cover all airlines and all cargo, not Amazon's.</li>
       <li>Aircraft far from ground receivers, mostly over oceans.</li>
-      <li>Airlines whose reports are missing from the government data. Cargojet, for example, appears to be missing since February 2025, so Canada, Mexico and Peru are likely too low.</li>
+      <li>Airlines whose reports are missing from the government data. The alarm above lists the ones we have found.</li>
       <li>Some transit cargo is included. Mexico, for example, includes goods reloaded in Anchorage.</li>
       <li>The test uses today's revised figures, and assumes data always arrived about ten weeks late.</li></ul></div>
   </div>
 </div></section>
 
-<section class="band"><div class="in">
+<section class="band deep"><div class="in">
   <h2 id="boardTitle">All 18 destinations</h2>
   <div class="scroll"><table id="board"></table></div>
   <p class="small soft">Sources: <a href="https://www.transtats.bts.gov/Tables.asp?QO_VQ=EEE">US DOT T-100</a>, <a href="https://nasstatus.faa.gov/">FAA airport status</a>, <a href="https://aviationweather.gov/">Aviation Weather Center</a>, <a href="https://www.adsb.lol/">adsb.lol aircraft positions (ODbL)</a>, <a href="https://frankfurter.dev/">Frankfurter exchange rates</a>. Forecast model: <a href="https://huggingface.co/amazon/chronos-2">Chronos-2</a>, open weights from Amazon. Earth images: NASA. An independent project, not affiliated with Amazon.</p>

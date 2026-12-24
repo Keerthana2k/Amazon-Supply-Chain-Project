@@ -11,6 +11,7 @@ import pandas as pd
 import requests
 
 import ai
+import airlines
 import model as m
 
 LANES = 18
@@ -33,7 +34,7 @@ def load(raw="work/raw"):
     db = duckdb.connect()
     for name in ("market", "segment"):
         db.execute(f"create table {name} as select * from read_csv('work/csv/{name}-*.csv', union_by_name = true)")
-    for name in ("lanes", "gateways", "spare", "arrivals"):
+    for name in ("lanes", "gateways", "spare", "arrivals", "silent"):
         db.execute(pathlib.Path(f"sql/{name}.sql").read_text())
     problems = db.execute(pathlib.Path("sql/quality.sql").read_text()).fetchall()
     if problems:
@@ -67,6 +68,22 @@ def update_ledger(path, entries, actual):
             r["actual"] = actual[r["lane"], r["target"]]
     path.write_text("[\n" + ",\n".join(json.dumps(r, separators=(",", ":")) for r in rows) + "\n]\n")
     return rows
+
+
+def silent_airlines(db, wide, codes):
+    """Airlines missing from the latest month, their usual tonnes, and their usual share of each lane we forecast."""
+    rows = db.execute("select * from silent").df()
+    rows["last_month"] = pd.to_datetime(rows["last_month"])
+    out = []
+    for code, r in rows[rows.last_month >= wide.index[-1] - pd.DateOffset(months=24)].groupby("airline"):
+        last, total = r.last_month.iloc[0], r.tonnes.sum()
+        if total < 500:
+            continue
+        usual = wide.loc[last - pd.DateOffset(months=11):last].mean()
+        share = {x.lane: round(x.tonnes / usual[x.lane], 3) for x in r.itertuples() if x.lane in codes}
+        out.append(dict(name=airlines.name(code), callsign=airlines.CALLSIGN.get(code), last=last.strftime("%Y-%m"),
+                        tonnes=round(total), share={k: v for k, v in share.items() if v >= 0.01}))
+    return sorted(out, key=lambda a: -a["tonnes"])
 
 
 def main(data="site/data", pipeline=None):
@@ -152,7 +169,7 @@ def main(data="site/data", pipeline=None):
         places=places, tested=[text(months[tested[0]]), text(months[tested[-1]])],
         coverage=[round(inside[b].mean(), 3) for b in range(len(m.LEADS))],
         error=[round(miss[b].sum() / total, 4) for b in range(len(m.LEADS))],
-        backtest=table, signal=gate, lanes=lanes)
+        backtest=table, signal=gate, silent=silent_airlines(db, wide["tonnes"], codes), lanes=lanes)
     p = m.PREMIUMS.index(1.3)
     middle, low, high = levels.index(0.5), levels.index(0.1), levels.index(0.9)
     entries = [dict(model="Chronos-2", made=now.date().isoformat(), data_through=result["data_through"], lane=l["code"],

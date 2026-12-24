@@ -42,7 +42,7 @@ function top() {
   const band = `M${e}` + lane.range.map((r, i) => `L${X(24 + i)} ${Y(at(r, .9))}`).join('') + lane.range.map((r, i) => `L${X(24 + i)} ${Y(at(r, .1))}`).reverse().join('') + 'Z';
   const mini = `<svg viewBox="0 0 346 68" aria-hidden="true"><path d="${band}" fill="#6f8dff" opacity=".3"/><path d="${line(h.map((v, i) => [X(i), Y(v)]))}" fill="none" stroke="var(--s1)" stroke-width="2"/><path d="${line([e, ...lane.range.map((r, i) => [X(24 + i), Y(at(r, .5))])])}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-dasharray="4 4"/><circle cx="${X(23 + M.lag + L)}" cy="${Y(booked(lane))}" r="5" fill="var(--ink)"/></svg>`;
   $('card').innerHTML = `<h3>${esc(lane.name)}</h3><div class="big">${num(booked(lane))} <small>tonnes to book ${k.now ? 'now' : 'in ' + mon(bookMonth(k.best.k))}</small></div>
-    <p class="soft">AI forecast ${num(at(q, .5))} tonnes, likely ${num(at(q, .1))} to ${num(at(q, .9))}.</p>${v?.active ? `<p class="warn">About ${num(v.active)} tonnes a day load at airports with delays now.</p>` : ''}${mini}<a href="#how">See how this forecast was made</a>`;
+    <p class="soft">AI forecast ${num(at(q, .5))} tonnes, likely ${num(at(q, .1))} to ${num(at(q, .9))}.</p>${v?.active ? `<p class="warn">About ${num(v.active)} tonnes a day load at airports with delays now.</p>` : ''}${low(lane).map(a => `<p class="warn">Likely too low: ${esc(a.name)} carried ${pct(a.share[lane.code])} of this lane and is missing from the data since ${mon(add(a.last, 1))}.</p>`).join('')}${mini}<a href="#how">See how this forecast was made</a>`;
 }
 
 function earth() {
@@ -127,6 +127,20 @@ function shock() {
   $('hits').innerHTML = rows.map(r => `<div><b><span>${esc(r.l.name)}</span><span>${num(r.moved)} t</span></b><i style="width:${Math.max(4, r.moved / hi * 100)}%"><u style="width:${r.fits / r.moved * 100}%"></u></i><span class="soft">${r.moved - r.fits > .5 ? num(r.moved - r.fits) + ' t without matching space' : 'Matching space exists'}</span></div>`).join('');
 }
 
+// Airlines absent from the official data, checked against the live feed. A sighting must come after the silent months began.
+const sighting = a => { const s = P?.seen?.[a.callsign]; return s && s.heard * 1000 > +new Date(add(a.last, 1) + '-01') ? s : null; };
+const low = l => (M.silent || []).filter(a => a.share[l.code] >= .05 && sighting(a));
+function alarm() {
+  const list = (M.silent || []).map(a => ({...a, s: sighting(a)})).sort((a, b) => !!b.s - !!a.s || b.tonnes - a.tonnes), hot = list.filter(a => a.s), nm = Object.fromEntries(M.lanes.map(l => [l.code, l.name]));
+  const hit = M.lanes.filter(l => low(l).length).map(l => l.name), and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a.at(-1) : a[0];
+  $('alarmTitle').textContent = hot.length ? `Still flying, but missing from the official data: ${and(hot.map(a => a.name))}` : 'No airline is both flying here and missing from the official data';
+  $('alarmText').textContent = `The forecast learns from official cargo reports, so a missing report looks like lost demand. This alarm checks silent airlines against the live aircraft feed.${hit.length ? ` Forecasts for ${and(hit)} are likely too low. They are flagged, not changed.` : ''}`;
+  $('alarmTable').innerHTML = '<tr><th>Airline</th><th>Alarm</th><th>Last official report</th><th>Usual cargo, tonnes a month</th><th>Share of our lanes before</th></tr>' + list.map(a => {
+    const lanes = Object.entries(a.share).filter(q => q[1] >= .05).sort((x, y) => y[1] - x[1]).map(([c, v]) => `${esc(nm[c])} ${pct(v)}`).join(', ');
+    return `<tr><td>${esc(a.name)}</td><td${a.s ? ' class="warn"' : ''}>${a.s ? `Flying: seen at ${esc(M.places[a.s.airport]?.city || a.s.airport)}, ${new Date(a.s.heard * 1000).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}` : a.callsign ? 'Not seen at a US airport yet' : 'Not covered by our live feed'}</td><td>${mon(a.last)}</td><td>${num(a.tonnes)}</td><td>${lanes || 'Under 5% on each'}</td></tr>`;
+  }).join('');
+}
+
 function proof() {
   const L = +$('lead2').value, R = M.backtest.filter(r => r.lead === L), svg = $('proof'), W = svg.clientWidth || 700, H = 330, left = 48, K = ['accuracy', 'average', 'pool', 'ai'];
   const hi = Math.max(...R.flatMap(r => K.map(k => r[k]))) * 1.06, y = v => H - 34 - v / hi * (H - 52), x = i => left + 14 + i / (R.length - 1) * (W - left - 40), cur = R.find(r => r.premium === M.premiums[S().p]), late = pct(cur.premium - 1);
@@ -149,7 +163,7 @@ function board() {
   $('boardTitle').textContent = `All ${M.lanes.length} destinations for ${mon(target())}`;
   $('board').innerHTML = '<tr><th>Destination</th><th>Decision</th><th>Space to book, tonnes</th><th>AI middle forecast</th><th>80% range</th><th>Rival would book</th><th>Behind delays now, t a day</th></tr>' + M.lanes.map(l => {
     const k = clock(l), q = range(l), v = V?.lanes[l.code];
-    return `<tr><td><button data-c="${esc(l.code)}">${esc(l.name)}</button></td><td>${k.now ? 'Book now' : 'Wait until ' + mon(bookMonth(k.best.k))}</td><td>${num(booked(l))}</td><td>${num(at(q, .5))}</td><td>${num(at(q, .1))} to ${num(at(q, .9))}</td><td>${num(l.rival[L - 1][S().p])}</td><td>${v && V.feeds.faa.ok ? num(v.active) : 'No data'}</td></tr>`;
+    return `<tr><td><button data-c="${esc(l.code)}">${esc(l.name)}</button></td><td>${k.now ? 'Book now' : 'Wait until ' + mon(bookMonth(k.best.k))}${low(l).length ? '<span class="warn">, likely too low</span>' : ''}</td><td>${num(booked(l))}</td><td>${num(at(q, .5))}</td><td>${num(at(q, .1))} to ${num(at(q, .9))}</td><td>${num(l.rival[L - 1][S().p])}</td><td>${v && V.feeds.faa.ok ? num(v.active) : 'No data'}</td></tr>`;
   }).join('');
 }
 
@@ -158,7 +172,7 @@ function live() {
   const n = V ? Object.values(V.airports).filter(a => a.now).length : 0;
   $('live').textContent = !V ? 'Live feeds unavailable' : !V.feeds.faa.ok ? 'FAA feed is down' : `${n ? n + (n > 1 ? ' airports' : ' airport') + ' with delays' : 'No airport delays'}, checked ${since(V.checked)}`;
   if (!P?.planes.length) { $('sky').textContent = 'Aircraft positions are unavailable right now.'; return; }
-  const when = new Date(P.checked), old = Date.now() - when > 72e5;
+  const when = new Date(P.checked), old = Date.now() - when > 36e5;
   $('sky').textContent = `${num(P.planes.length)} cargo aircraft, ${old ? 'as reported ' + when.toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : 'positions from ' + since(P.checked)}, moved along their last heading.`;
 }
 
@@ -198,13 +212,13 @@ function pick(code, scroll) {
 const get = async f => { let r = await fetch('data/' + f + '?t=' + Math.floor(Date.now() / 6e4)).catch(() => null); if (!r?.ok) r = await fetch('data/' + f); if (!r.ok) throw Error(f); return r.json(); };
 async function refresh() {
   [V, P] = await Promise.all([get('live.json').catch(() => V), get('planes.json').catch(() => P)]);
-  live(); if (M) { top(); board(); flow(); earth(); } if (P) { globe?.setPlanes(P.planes); setSpeed(speed); }
+  live(); if (M) { top(); board(); flow(); alarm(); earth(); } if (P) { globe?.setPlanes(P.planes); setSpeed(speed); }
 }
 
 // Aircraft time. With old positions, start from when they were heard. Projections restart after two hours.
 let zero = Date.now(), base = zero;
 const sky = () => { const run = ((Date.now() - zero) * speed) % 72e5; return base + run; };
-function setSpeed(s) { speed = s; zero = Date.now(); base = P && Date.now() - new Date(P.checked) > 72e5 ? +new Date(P.checked) : Date.now(); $('x1').setAttribute('aria-pressed', s === 1); $('x60').setAttribute('aria-pressed', s !== 1); }
+function setSpeed(s) { speed = s; zero = Date.now(); base = P && Date.now() - new Date(P.checked) > 36e5 ? +new Date(P.checked) : Date.now(); $('x1').setAttribute('aria-pressed', s === 1); $('x60').setAttribute('aria-pressed', s !== 1); }
 
 try { M = await get('model.json'); } catch { $('title').textContent = 'The forecast file did not load. Reload the page to try again.'; }
 if (M) {

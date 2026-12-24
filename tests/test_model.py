@@ -3,6 +3,7 @@ import json
 import pathlib
 import sys
 
+import duckdb
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / "pipeline"))
@@ -123,11 +124,33 @@ def test_planes_keep_only_airborne_cargo_airlines():
     assert [r["call"] for r in rows] == ["FDX12"] and rows[0]["heard"] == 997
 
 
+def test_sightings_need_a_low_aircraft_near_a_us_airport():
+    airports = {"MIA": [25.79, -80.29], "CVG": [39.05, -84.66]}
+    low = dict(call="CJT1", lat=25.8, lon=-80.2, feet=1800, heard=50)
+    high, far = low | dict(call="CKS1", feet=35000), low | dict(call="GTI1", lat=30)
+    old = {"CJT": dict(call="CJT9", airport="CVG", heard=10), "ABX": dict(call="ABX1", airport="CVG", heard=5)}
+    seen = fetch_planes.sightings([low, high, far], airports, old)
+    assert seen["CJT"] == dict(call="CJT1", airport="MIA", heard=50) and seen["ABX"] == old["ABX"] and len(seen) == 2
+
+
 def test_failed_plane_feed_is_reported():
     def broken(*a, **k):
         raise ConnectionError
     out = fetch_planes.build(broken)
     assert not out["ok"] and len(out["failed"]) == len(fetch_planes.TYPES)
+
+
+def test_silent_airline_is_found():
+    """A steady airline that stops filing is listed. An occasional one is not."""
+    db = duckdb.connect()
+    rows = [("AA", "US", "DE", 1, m) for m in range(1, 13)] + [("ZZ", "US", "DE", 1, m) for m in range(1, 11)] + \
+           [("QQ", "US", "DE", 1, m) for m in (2, 5)]
+    db.execute("create table market (UNIQUE_CARRIER text, ORIGIN_COUNTRY text, DEST_COUNTRY text, FREIGHT double, "
+               "MAIL double, YEAR int, MONTH int)")
+    db.executemany("insert into market values (?, ?, ?, 2204.62 * ?, 0, 2026, ?)", rows)
+    db.execute((pathlib.Path(__file__).parents[1] / "sql/silent.sql").read_text())
+    found = db.execute("select airline, month(last_month), tonnes from silent").fetchall()
+    assert [(a, b) for a, b, _ in found] == [("ZZ", 10)] and np.isclose(found[0][2], 1)
 
 
 def test_ledger_never_rewrites(tmp_path):

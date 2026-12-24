@@ -44,7 +44,7 @@ Do not tune anything on the test months, October 2023 to September 2026.
 
 - All airlines and all cargo. Never present it as any one company's volumes.
 - Monthly, and published about ten weeks after the month ends.
-- Some airlines' reports appear to be missing. Cargojet shows no cargo since February 2025, though it still flies here. It carried about 18% of Mexico, 19% of Canada and 26% of Peru before that, so those forecasts are likely too low. `python analysis/mistakes.py` lists the gaps and the worst misses.
+- Some airlines' reports appear to be missing. Cargojet shows no cargo since February 2025 and Cargolux none since January 2026, though both still fly here. Cargojet carried about 18% of Mexico, 19% of Canada and 26% of Peru before that, so those forecasts are likely too low. `python analysis/mistakes.py` lists the gaps and the worst misses. The page's alarm lists silent airlines and checks them against the live aircraft feed. It flags forecasts and never changes them.
 - Cargo carried, not cargo that found no space.
 - Prices on the page are the reader's assumptions.
 - Some transit cargo remains, most visibly Mexico via Anchorage.
