@@ -2,7 +2,7 @@
 // The month's total is drawn from the AI's own range. Routes, airports and distances are real places.
 // Times are in hours since the month began.
 
-export const STEPS = ['Packed and sealed', 'Left by truck', 'Reached the airport', 'Passed security', 'Took off', 'Landed', 'Cleared customs', 'Delivered'];
+export const STEPS = ['Packed at the warehouse', 'Left by truck', 'Reached the airport', 'Screened and in container', 'Took off', 'Landed', 'Cleared customs', 'Delivered'];
 const SPREAD = 0.15, DAILY = 0.2, WEEK = [0.75, 1.1, 1.1, 1.1, 1.05, 1.05, 0.85];      // Assumed: early or late months, daily noise, Sunday to Saturday.
 const US = {'New York': [40.71, -74.01], Philadelphia: [39.95, -75.17], Boston: [42.36, -71.06], Baltimore: [39.29, -76.61], Pittsburgh: [40.44, -80], Charlotte: [35.23, -80.84],
   Atlanta: [33.75, -84.39], Nashville: [36.16, -86.78], Memphis: [35.15, -90.05], Louisville: [38.25, -85.76], Columbus: [39.96, -83], Indianapolis: [39.77, -86.16], Chicago: [41.88, -87.63],

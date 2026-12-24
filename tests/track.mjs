@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as K from '../site/track.js';
+import * as J from '../site/journey.js';
 
 const M = JSON.parse(readFileSync(new URL('../site/data/model.json', import.meta.url)));
 let held = 0, all = 0, wide = [0, 0];
@@ -27,6 +28,15 @@ for (const l of M.lanes) {                      // Every lane must have places t
   const hold = {code: trips[60].via, from: trips[60].plan[4] - 1, to: trips[60].plan[4] + 71}, s = K.times(trips[60], hold);
   assert(s[4] >= hold.to && s[4] < hold.to + 12 && s[3] === trips[60].plan[3] && s[7] > trips[60].plan[7]);
   assert.equal(K.locate(trips[60], hold.to - 1, hold).step, 3);
+  for (const [c, h] of [[trips[60], hold], ...trips.slice(0, 40).map(c => [c, null])]) {          // Scans stay in order, and agree with the container's own times.
+    const at = K.times(c, h), log = J.scans(c, 1, {code: l.code, port: 'A', land: 'B', hold: h, km: 5000});
+    assert(log.length >= 28 && log.every((q, i) => Number.isFinite(q.t) && (!i || q.t >= log[i - 1].t && q.stage >= log[i - 1].stage) && !/NaN|undefined/.test(q.note + q.why)), l.code);
+    assert.equal(log.some(q => q.name.startsWith('Held')), !!h);
+    assert.equal(log.at(-1).t, at[7]); assert.equal(log.find(q => q.name === 'Took off').t, at[4]);
+    const f = J.flight(c, at[4]), first = J.promise(trips, c, log[0].t, h), near = J.promise(trips, c, log.at(-2).t, h);
+    assert(f.spot >= 1 && f.spot <= f.used && f.used <= J.DECK && near.high - near.low < first.high - first.low);
+    assert(c.tonnes * 1000 + J.BOX.empty < J.BOX.limit);
+  }
   const e = K.arrival(trips, trips[200], trips[200].plan[4] + 1); assert(e.from > 12 && e.low < e.high);
 }
 assert.deepEqual(K.act({low: 110, high: 130}, 100), {buy: 10, release: 0});

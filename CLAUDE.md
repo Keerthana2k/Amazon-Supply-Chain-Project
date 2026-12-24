@@ -16,7 +16,8 @@ Out: training or adding more models, logins, paid data, a move to AWS. Stop addi
 - Live aircraft, airport and weather feeds show cargo exposed today. They do not change the monthly forecast, and the page must not imply that they do.
 - A live signal enters the forecast only if it cuts backtest error by at least 1%. Exchange rates failed this test and are left out. Live flight activity was also tested: even perfect flight data did not help. Do not retry it.
 - The AI model is Chronos-2 with its published weights, chosen on the development months. Mixing it half and half with the rival scored slightly better on the test months, but that was seen only afterwards, so it is not used.
-- Container tracking on the page is simulated (`site/track.js`, `site/tracking.js`), because companies keep parcel scans private. Always label it as simulated, and never quote its numbers as results.
+- Container tracking on the page is simulated (`site/track.js`, `site/tracking.js`; the parcel's steps are in `site/journey.js` and drawn by `site/inside.js`), because companies keep parcel scans private. Always label it as simulated, and never quote its numbers as results.
+- The section comparing this with Amazon uses only what Amazon has published, with links. Its internal export tools are not public. Do not guess at them.
 - Scans adjust space inside the month. They do not change the monthly forecast. The one real result here is the value of fresher data, below.
 - Tested on the development months and rejected: filling in silent airlines, correcting recent bias, and widening ranges lane by lane. None helped consistently, so do not retry them without a new reason.
 - The ledger (`site/data/ledger.json`) is append-only. Never edit or delete a saved forecast. Only add the actual figure.

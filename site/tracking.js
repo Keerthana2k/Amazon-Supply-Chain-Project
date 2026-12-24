@@ -1,7 +1,8 @@
 // Panels for the simulated container tracking: the tracking view on the globe, and how scans update the forecast.
 import * as K from './track.js';
+import {createInside} from './inside.js';
 const $ = i => document.getElementById(i), HOUR = 36e5;
-const SHORT = ['packed', 'on a truck', 'in security', 'ready to fly', 'flying', 'in customs', 'on a truck', 'delivered'];
+const SHORT = ['packed', 'on a truck', 'being screened', 'ready to fly', 'flying', 'in customs', 'on a truck', 'delivered'];
 
 export function createTracking({M, lane, lead, late, target, range, booked, globe, num, pct, mon, esc, tip, ticks, line, the, onReopen}) {
   let on = false, t = 200, rate = 0, last = performance.now(), turn = 1, key = '', m, trips, hold = null, id = null, options = '', day = -1, wait;
@@ -48,7 +49,7 @@ export function createTracking({M, lane, lead, late, target, range, booked, glob
     const pairs = new Map(trips.flatMap(c => [[c.from + c.via, [c.route[0], c.route[1]]], [c.city, [c.route[2], c.route[3]]]]));
     globe()?.setCargo(cargo, [...pairs.values()]); globe()?.choose(id, false);
   }
-  function choose(next, follow) { id = next; globe()?.choose(id, follow); $('follow').setAttribute('aria-pressed', !!follow); panel(); }
+  function choose(next, follow) { id = next; globe()?.choose(id, follow); $('follow').setAttribute('aria-pressed', !!follow); panel(); detail(); }
 
   function panel() {
     const live = trips.map(c => [c, K.locate(c, t, hold)]).filter(x => x[1]), l = lane();
@@ -62,7 +63,7 @@ export function createTracking({M, lane, lead, late, target, range, booked, glob
     if (html !== options && document.activeElement !== $('box')) { options = html; $('box').innerHTML = html; }
     if (!c) { $('trackInfo').innerHTML = ''; return; }
     const s = K.times(c, hold), w = K.locate(c, t, hold), at = t < s[0] ? -1 : w ? w.step : 7, e = K.arrival(trips, c, t, hold), a = city(c.via), b = city(l.arrives);
-    const head = [`Not packed yet`, `Sealed in ${c.from}`, `On the road to ${a}`, `In security at ${a}`, w?.late ? `Held at ${a}` : `Ready to fly from ${a}`, `Flying to ${b}`, `In customs at ${b}`, `On the road to ${c.city}`, `Delivered near ${c.city}`][at + 1];
+    const head = [`Not packed yet`, `Packed in ${c.from}`, `On the road to ${a}`, `Being screened at ${a}`, w?.late ? `Held at ${a}` : `Ready to fly from ${a}`, `Flying to ${b}`, `In customs at ${b}`, `On the road to ${c.city}`, `Delivered near ${c.city}`][at + 1];
     const when = at >= 7 ? `Delivered ${date(s[7])}.` : at < 0 ? '' : e.from ? `Likely delivery ${dayOnly(e.low) === dayOnly(e.high) ? dayOnly(e.low) : dayOnly(e.low) + ' to ' + dayOnly(e.high)}, learned from ${e.from} finished trips.` : `Planned delivery ${dayOnly(s[7])}. Too few finished trips to learn from yet.`;
     const text = `<h3>${c.id}</h3><div class="big">${esc(w?.lost ? 'Missing scan' : head)}</div>
       ${w?.lost ? `<p class="warn">The "${K.STEPS[c.missing]}" scan was due ${Math.round(t - s[at])} hours ago. Someone should check on it.</p>` : w?.late ? `<p class="warn">${num(w.late)} hours late because you closed ${esc(a)}.</p>` : ''}<p class="soft">${esc(when)}</p>
@@ -106,6 +107,11 @@ export function createTracking({M, lane, lead, late, target, range, booked, glob
     $('troubleText').textContent = `${lost ? `${lost} container${lost > 1 ? 's are' : ' is'} missing a scan right now` : 'No container is missing a scan right now'}${hold ? `, and ${late} run late because you closed ${city(hold.code)}` : ''}. A quiet container is checked before it becomes a late one. Delays move dates. They do not change how much customers ordered.`;
     $('actText').textContent = `We book low on purpose, because late space costs only ${pct(late30() - 1)} more. Scans then show how much to add. The rule: buy what at least nine in ten outcomes need, and release what at least nine in ten would leave empty.`;
   }
+  // The step-by-step view follows the chosen container, or a typical one when none is chosen.
+  function detail() {
+    const l = lane(), c = trips.find(x => x.id === id) || trips.find(x => { const w = K.locate(x, t, hold); return w?.via; }) || trips[60];
+    inside.set({trips, c, hold, s: K.times(c, hold), date, code: l.code, port: city(c.via), land: city(l.arrives), km: K.km(c.route[1], c.route[2])});
+  }
   const late30 = () => M.premiums[late()];
 
   // Real test, not simulated: the same months replayed with newer data.
@@ -118,7 +124,7 @@ export function createTracking({M, lane, lead, late, target, range, booked, glob
     $('freshBars').innerHTML = [['Official data', r.late], ['Last month known', r.fresh, 1]].map(([k, v, o]) => `<div class="${o ? 'on' : ''}"><span>${k}</span><i style="width:${v / r.late * 100}%"></i><em>${pct(v, 1)} of demand</em></div>`).join('');
   }
 
-  function draw() { build(); day = now(); learn(); fresh(); often(); if (on) panel(); }
+  function draw() { build(); day = now(); learn(); fresh(); often(); detail(); if (on) panel(); }
   function toggle(next) {
     on = next; $('track').hidden = !on; $('controls').hidden = $('card').hidden = on;
     $('vLive').setAttribute('aria-pressed', !on); $('vTrack').setAttribute('aria-pressed', on);
@@ -126,12 +132,14 @@ export function createTracking({M, lane, lead, late, target, range, booked, glob
     $('top').classList.toggle('tracking', on);
     if (on) { id = null; show(); play(matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1); panel(); } else { play(0); globe()?.setCargo(null); }
   }
+  const inside = createInside({M, num, esc, tip});
   build();
   for (const [i, v] of [['s0', 0], ['s1', 1], ['s6', 6]]) $(i).onclick = () => { play(v); panel(); };
   $('play').onclick = () => { play(rate ? 0 : 24); learn(); };
   $('again').onclick = () => { turn++; t = 0; hold = null; onReopen(); draw(); play(24); };
   $('day').addEventListener('input', e => { play(0); t = +e.target.value * 24; if (on) { id = null; panel(); } day = now(); learn(); play(0); });
   $('box').addEventListener('change', e => { choose(e.target.value, true); e.target.blur(); });
+  $('open').onclick = () => { detail(); inside.goTo(t, false); $('inside').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}); };
   $('follow').onclick = () => choose(id, $('follow').getAttribute('aria-pressed') !== 'true');
   $('reopen').onclick = () => { hold = null; onReopen(); draw(); };
   setInterval(() => {
@@ -140,5 +148,5 @@ export function createTracking({M, lane, lead, late, target, range, booked, glob
     if (now() !== day) { day = now(); learn(); }
   }, 200);
   return {draw, toggle, choose, time: () => begin() + t * HOUR, on: () => on, attach: () => { if (on) show(); }, dragged: () => $('follow').setAttribute('aria-pressed', false),
-    close: (code, days) => { hold = {code, from: t, to: t + days * 24}; learn(); if (on) panel(); }};
+    close: (code, days) => { hold = {code, from: t, to: t + days * 24}; learn(); detail(); if (on) panel(); }};
 }

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Commit Clock</title>
-<meta name="claude:search" content="A live 3D globe and AI forecast for US export air cargo. It shows real cargo aircraft, airport delays and planned flows to 18 countries, and says how much aircraft space to book and whether to book now or wait. People change two prices, pick a country, close an airport to test a disruption, and see each step behind the forecast. Also a capacity planning or control tower simulator. A simulated view follows sample containers from truck to delivery and shows how their scans update the forecast.">
+<meta name="claude:search" content="A live 3D globe and AI forecast for US export air cargo. It shows real cargo aircraft, airport delays and planned flows to 18 countries, and says how much aircraft space to book and whether to book now or wait. People change two prices, pick a country, close an airport to test a disruption, and see each step behind the forecast. Also a capacity planning or control tower simulator. A simulated view follows sample containers from truck to delivery, follows one parcel through about 30 scans, and shows how scans update the forecast.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -25,7 +25,7 @@
       <div class="picks"><label for="lane2">Destination<select id="lane2"></select></label><label for="box">Container<select id="box"></select></label></div>
       <p class="warn" id="trackNote" hidden></p><button class="act" id="reopen" hidden>Reopen the airport</button>
       <div id="trackInfo"></div>
-      <button class="act" id="follow" aria-pressed="false">Follow on the globe</button>
+      <div class="row"><button class="act" id="follow" aria-pressed="false">Follow on the globe</button><button class="act" id="open">See every step</button></div>
     </div>
   </div>
   <div class="foot">
@@ -48,7 +48,21 @@
   </div>
 </div></section>
 
-<section class="band deep" id="scans"><div class="in">
+<section class="band deep" id="inside"><div class="in">
+  <div class="top"><div><span class="sim">Simulated parcel</span><h2 id="insideTitle"></h2><p class="soft" id="insideText"></p></div>
+    <div class="row"><button class="act" id="run">Play every step</button><button class="act" id="other">Another parcel</button></div></div>
+  <ol class="stages" id="stages2"></ol>
+  <div class="stagebox"><canvas id="scene" role="img" aria-label="Drawing of the current stage with the parcel marked. The list below describes the same steps."></canvas><p id="note" aria-live="off"></p></div>
+  <div class="scrub"><button class="act" id="prev" aria-label="Previous scan">Back</button><label for="slide"><span class="off">Scan</span><input id="slide" type="range" min="0" max="30" value="0"></label><button class="act" id="next" aria-label="Next scan">Next</button></div>
+  <div class="split">
+    <div><h3 id="stageName"></h3><ol class="log" id="steps2"></ol></div>
+    <div class="pair"><h3>What this scan is for</h3><div id="why"></div>
+      <h3 id="funnelTitle" style="margin-top:18px"></h3><p class="soft" id="funnelText"></p><svg id="funnel" height="210" role="img" aria-label="Likely delivery dates after each scan, narrowing to the delivery"></svg></div>
+  </div>
+  <p class="small soft">The order of steps follows public descriptions of <a href="https://www.aboutamazon.com/news/operations/amazon-fulfillment-center-photo-tour">a fulfillment center</a>, <a href="https://www.aboutamazon.com/news/transportation/how-to-pack-a-prime-plane">loading a cargo plane</a>, <a href="https://www.tsa.gov/sites/default/files/15224_fctsh_its_cargo_v3_508c.pdf">US cargo screening</a> and <a href="https://www.ecfr.gov/current/title-15/part-30/section-30.4">export filing</a>. Container size and weight limits come from <a href="https://www.boeing.com/content/dam/boeing/v2/company/startupboeing/CargoPalletsContainers.pdf">Boeing</a>. Every time, weight, value and parcel is made up. The drawing is not a real building.</p>
+</div></section>
+
+<section class="band" id="scans"><div class="in">
   <div class="top"><div><span class="sim">Simulated tracking</span><h2 id="learnTitle"></h2><p class="soft" id="learnText"></p></div>
   <div class="pair"><label for="day"><span>Scans up to <output id="dayOut"></output></span><input id="day" type="range" min="0" max="30" step="1" value="8"></label>
     <div class="row"><button class="act" id="play">Play the month</button><button class="act" id="again">Try another month</button></div></div></div>
@@ -61,6 +75,16 @@
   </div>
   <div class="real" id="fresh"><div><h3 id="freshTitle"></h3><p class="soft" id="freshText" style="margin-top:8px"></p></div><div class="bars wideName" id="freshBars"></div></div>
   <p class="small soft">No container here is real. Companies keep parcel scans private, so the monthly total is drawn from the AI's range, and trucks, customs times, contents and missing scans are assumptions. Airports, routes and airport shares are real. A company would connect its own scans at this point.</p>
+</div></section>
+
+<section class="band deep" id="amazon"><div class="in">
+  <div><h2>Amazon's own workflow is far bigger than this</h2><p class="soft" style="margin-top:10px">This page covers one decision: how much export space to book, and when. Amazon's published work shows the same ideas at a much larger scale. Its internal export tools are not public, so this compares only what it has written about.</p></div>
+  <div class="scroll"><table class="words"><tr><th>Step</th><th>What Amazon has published</th><th>What this page does</th></tr>
+    <tr><td>Forecast demand</td><td>Its own AI models predict a range for each product and region. The <a href="https://www.aboutamazon.com/news/operations/amazon-ai-innovations-delivery-forecasting-robotics">newest one</a> also reads weather and holidays. An <a href="https://www.amazon.science/latest-news/the-history-of-amazons-forecasting-algorithm">earlier one</a> is called MQTransformer.</td><td>Chronos-2, an <a href="https://www.amazon.science/blog/introducing-chronos-2-from-univariate-to-universal-forecasting">open model from Amazon</a> with 120 million parameters. It predicts a range for each of 18 countries, by month.</td></tr>
+    <tr><td>Plan the network</td><td>Designs are <a href="https://www.amazon.science/blog/navigating-uncertainty-in-amazons-middle-mile-network">tested against hundreds of possible futures</a>, with truck times worked out to 15 minutes and millions of yes-or-no choices.</td><td>One choice per country and month: how much space, and when to book it. The range stands in for the possible futures.</td></tr>
+    <tr><td>Plan flights</td><td>More than a dozen <a href="https://www.amazon.science/latest-news/how-amazons-middle-mile-team-helps-packages-make-the-journey-to-your-doorstep">models</a> cover flight schedules, package flows, maintenance and recovery from delays.</td><td>Airport delays and closures show which cargo is exposed, and where empty space flew before.</td></tr>
+    <tr><td>Track and correct</td><td>Every item is scanned through the building. For some packages, <a href="https://www.amazon.com/gp/help/customer/display.html?nodeId=GU9B4LE26DKWVQTN">a map</a> shows the driver on delivery day.</td><td>Simulated scans narrow the month's forecast and the delivery date. Real scans would plug in here.</td></tr>
+    <tr><td>Learn from results</td><td>Models are trained on the same measure they are judged by.</td><td>Methods are judged by the cost of the booking they lead to. Saved forecasts are scored when official figures arrive.</td></tr></table></div>
 </div></section>
 
 <section class="band" id="shock"><div class="in">

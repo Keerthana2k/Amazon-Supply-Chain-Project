@@ -11,7 +11,7 @@ Most forecasting work stops at an accuracy score. Commit Clock goes one step fur
 
 The page shows this on a live 3D globe with real cargo aircraft, airport delays and sunlight. Those show today's exposure. They do not change the monthly forecast.
 
-A second view tracks simulated containers from truck to flight to delivery, and shows how their scans would narrow the forecast and adjust booked space during the month. No container on the page is real, because companies keep parcel scans private.
+A second view tracks simulated containers from truck to flight to delivery, and shows how their scans would narrow the forecast and adjust booked space during the month. A step-by-step view follows one parcel through about 30 scans, from order to delivery, and says what each scan is used for. No container on the page is real, because companies keep parcel scans private.
 
 This is an independent project. It is not affiliated with Amazon and uses no Amazon data.
 
