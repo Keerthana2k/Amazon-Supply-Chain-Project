@@ -16,6 +16,7 @@ Out: training or adding more models, logins, paid data, a move to AWS. Stop addi
 - Live aircraft, airport and weather feeds show cargo exposed today. They do not change the monthly forecast, and the page must not imply that they do.
 - A live signal enters the forecast only if it cuts backtest error by at least 1%. Exchange rates failed this test and are left out. Live flight activity was also tested: even perfect flight data did not help. Do not retry it.
 - The AI model is Chronos-2 with its published weights, chosen on the development months. Mixing it half and half with the rival scored slightly better on the test months, but that was seen only afterwards, so it is not used.
+- Tested on the development months and rejected: filling in silent airlines, correcting recent bias, and widening ranges lane by lane. None helped consistently, so do not retry them without a new reason.
 - The ledger (`site/data/ledger.json`) is append-only. Never edit or delete a saved forecast. Only add the actual figure.
 - The site is plain HTML with no build step. three.js is saved in `site/vendor/`.
 
@@ -43,6 +44,7 @@ Do not tune anything on the test months, October 2023 to September 2026.
 
 - All airlines and all cargo. Never present it as any one company's volumes.
 - Monthly, and published about ten weeks after the month ends.
+- Some airlines' reports appear to be missing. Cargojet shows no cargo since February 2025, though it still flies here. It carried about 18% of Mexico, 19% of Canada and 26% of Peru before that, so those forecasts are likely too low. `python analysis/mistakes.py` lists the gaps and the worst misses.
 - Cargo carried, not cargo that found no space.
 - Prices on the page are the reader's assumptions.
 - Some transit cargo remains, most visibly Mexico via Anchorage.

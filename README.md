@@ -54,6 +54,7 @@ Test months are October 2023 to September 2026. The AI method was chosen on Octo
 ## Limits
 
 - The data covers all airlines and all cargo, not any one shipper's parcels.
+- Some airlines' reports appear to be missing. Cargojet shows no cargo since February 2025, though it still flies here. It carried about 18% of Mexico, 19% of Canada and 26% of Peru before that, so those forecasts are likely too low. `python analysis/mistakes.py` lists the gaps and the worst misses.
 - It records cargo carried, not cargo that found no space.
 - Late prices and the monthly price rise are assumptions the reader sets.
 - We cannot prove that Chronos-2 never saw similar data when Amazon trained it.
