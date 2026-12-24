@@ -66,8 +66,12 @@ jobs:
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
+          name: github-pages-${{ github.run_attempt }}       # A new name each time, so that a failed run can be run again.
           path: site
+      - run: sleep 10                      # GitHub sometimes needs a moment before it can find the upload.
       - id: deploy
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
       - if: steps.forecast.outcome == 'failure'
         run: echo "The daily forecast failed. See the step above." && exit 1
