@@ -1,4 +1,5 @@
 // Reads the forecast and live files, makes the booking decision, and draws every panel.
+import {createTracking} from './tracking.js';
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const num = v => Math.round(v).toLocaleString('en-US'), pct = (v, d = 0) => (v * 100).toFixed(d) + '%';
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -7,7 +8,7 @@ const mon = (m, y = true) => MON[+m.slice(5) - 1] + (y ? ' ' + m.slice(0, 4) : '
 const the = n => /^(United|Netherlands)/.test(n) ? 'the ' + n : n;
 const COLORS = {ai: 'var(--s1)', pool: 'var(--s2)', average: 'var(--s3)', accuracy: 'var(--s4)'};
 
-let M, V, P, led = [], lane, globe, speed = 1;
+let M, V, P, led = [], lane, globe, tracking, speed = 1;
 const S = () => ({p: +$('late').value, g: +$('rise').value / 100, L: +$('month').value});
 const target = () => add(M.data_through, M.lag + S().L);
 const bookMonth = k => add(M.data_through, M.lag + S().L - k);
@@ -51,17 +52,18 @@ function earth() {
   globe.setLanes(M.lanes.filter(l => M.places[l.arrives]).map(l => {
     const g = Object.entries(l.gateways).filter(([a]) => M.places[a]), sum = g.reduce((s, x) => s + x[1], 0);
     return {code: l.code, name: l.name, to: M.places[l.arrives].at, now: clock(l).now, selected: l === lane, dim: l !== lane && focused, weight: booked(l),
-      from: g.slice(0, l === lane ? 6 : 2).map(([a, t]) => ({at: M.places[a].at, size: Math.sqrt(t / sum * booked(l) / big), cut: a === closed}))};
+      from: g.slice(0, l === lane ? 6 : 2).map(([a, t]) => ({code: a, at: M.places[a].at, size: Math.sqrt(t / sum * booked(l) / big), cut: a === closed}))};
   }));
   const load = {};
   for (const l of M.lanes) for (const [a, t] of Object.entries(l.gateways)) load[a] = (load[a] || 0) + t;
   const most = Math.max(...Object.values(load));
   globe.setAirports(Object.entries(load).filter(([a]) => M.places[a]).map(([a, t]) => {
-    const s = V?.airports[a];
+    const s = tracking.on() ? null : V?.airports[a];         // Today's delays do not belong in a simulated month.
     return {code: a, at: M.places[a].at, size: Math.sqrt(t / most), state: a === closed ? 'closed' : s?.now ? 'now' : s?.ahead ? 'ahead' : '',
-      text: `${a}, ${M.places[a].city}\n${num(t)} tonnes a day on these lanes\n${s?.now || (s?.ahead ? 'Forecast: ' + s.ahead.why : 'No delay reported')}\nClick to test closing it`};
+      text: `${a}, ${M.places[a].city}\n${num(t)} tonnes a day on these lanes\n${tracking.on() ? 'Simulated view' : s?.now || (s?.ahead ? 'Forecast: ' + s.ahead.why : 'No delay reported')}\nClick to test closing it`};
   }));
 }
+const shut = a => { closed = a; shock(); earth(); tracking.close(a, +$('days').value); };
 let focused = false, closed = '';      // An airport turns red on the globe only once the reader closes it.
 
 function fan() {
@@ -170,10 +172,10 @@ function board() {
 const since = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 6e4)); return m < 1 ? 'just now' : m < 90 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' hours ago' : Math.round(m / 1440) + ' days ago'; };
 function live() {
   const n = V ? Object.values(V.airports).filter(a => a.now).length : 0;
-  $('live').textContent = !V ? 'Live feeds unavailable' : !V.feeds.faa.ok ? 'FAA feed is down' : `${n ? n + (n > 1 ? ' airports' : ' airport') + ' with delays' : 'No airport delays'}, checked ${since(V.checked)}`;
-  if (!P?.planes.length) { $('sky').textContent = 'Aircraft positions are unavailable right now.'; return; }
+  $('live').textContent = tracking?.on() ? 'Simulated month, no live data' : !V ? 'Live feeds unavailable' : !V.feeds.faa.ok ? 'FAA feed is down' : `${n ? n + (n > 1 ? ' airports' : ' airport') + ' with delays' : 'No airport delays'}, checked ${since(V.checked)}`;
+  if (!P?.planes.length) { if (!tracking?.on()) $('sky').textContent = 'Aircraft positions are unavailable right now.'; return; }
   const when = new Date(P.checked), old = Date.now() - when > 36e5;
-  $('sky').textContent = `${num(P.planes.length)} cargo aircraft, ${old ? 'as reported ' + when.toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : 'positions from ' + since(P.checked)}, moved along their last heading.`;
+  if (!tracking?.on()) $('sky').textContent = `${num(P.planes.length)} cargo aircraft, ${old ? 'as reported ' + when.toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : 'positions from ' + since(P.checked)}, moved along their last heading.`;
 }
 
 function flow() {
@@ -194,12 +196,12 @@ function flow() {
 
 function detail() {
   const k = clock(lane);
-  $('lane').value = lane.code;
+  $('lane').value = $('lane2').value = lane.code;
   $('howTitle').textContent = `How the ${lane.name} booking was made`;
   $('howText').textContent = `${num(booked(lane))} tonnes for ${mon(target())}, ${k.now ? 'booked now' : 'booked in ' + mon(bookMonth(k.best.k))}. Change a price above and every step moves.`;
   fan(); risk(); when(); rivals();
 }
-const all = () => { top(); detail(); proof(); board(); earth(); };
+const all = () => { top(); detail(); proof(); board(); earth(); tracking.draw(); };
 function pick(code, scroll) {
   lane = M.lanes.find(l => l.code === code) || lane; focused = true; all();
   const from = Object.keys(lane.gateways)[0], a = M.places[from]?.at, b = M.places[lane.arrives]?.at;
@@ -212,7 +214,7 @@ function pick(code, scroll) {
 const get = async f => { let r = await fetch('data/' + f + '?t=' + Math.floor(Date.now() / 6e4)).catch(() => null); if (!r?.ok) r = await fetch('data/' + f); if (!r.ok) throw Error(f); return r.json(); };
 async function refresh() {
   [V, P] = await Promise.all([get('live.json').catch(() => V), get('planes.json').catch(() => P)]);
-  live(); if (M) { top(); board(); flow(); alarm(); earth(); } if (P) { globe?.setPlanes(P.planes); setSpeed(speed); }
+  live(); if (M) { if (!tracking?.on()) top(); board(); flow(); alarm(); earth(); } if (P) { globe?.setPlanes(P.planes); setSpeed(speed); }
 }
 
 // Aircraft time. With old positions, start from when they were heard. Projections restart after two hours.
@@ -226,25 +228,31 @@ if (M) {
   $('month').innerHTML = M.leads.map(L => `<option value="${L}">${mon(add(M.data_through, M.lag + L))}</option>`).join(''); $('month').value = 6;
   $('lead2').innerHTML = M.leads.map(L => `<option value="${L}">${L} month${L > 1 ? 's' : ''}</option>`).join(''); $('lead2').value = 3;
   $('late').max = M.premiums.length - 1; $('late').value = M.premiums.indexOf(1.3);
-  $('lane').innerHTML = M.lanes.map(l => `<option value="${esc(l.code)}">${esc(l.name)}</option>`).join('');
+  $('lane').innerHTML = $('lane2').innerHTML = M.lanes.map(l => `<option value="${esc(l.code)}">${esc(l.name)}</option>`).join('');
   const load = {}; for (const l of M.lanes) for (const [a, t] of Object.entries(l.gateways)) load[a] = (load[a] || 0) + t;
   $('airport').innerHTML = Object.entries(load).sort((a, b) => b[1] - a[1]).map(([a]) => `<option value="${esc(a)}">${esc(M.places[a]?.city || a)} (${esc(a)})</option>`).join('');
   lane = M.lanes[0];
-  await refresh(); all(); shock(); flow();
+  await refresh();
+  tracking = createTracking({M, lane: () => lane, lead: () => S().L, late: () => S().p, target, range, booked, globe: () => globe, num, pct, mon, esc, tip, ticks, line, the, onReopen: () => { closed = ''; earth(); }});
+  all(); shock(); flow();
   for (const i of ['month', 'late', 'rise']) $(i).addEventListener('input', all);
-  $('lead2').addEventListener('input', proof); $('lane').addEventListener('input', e => pick(e.target.value));
-  for (const i of ['airport', 'days']) $(i).addEventListener('input', () => { closed = $('airport').value; shock(); earth(); });
+  $('lead2').addEventListener('input', proof); for (const i of ['lane', 'lane2']) $(i).addEventListener('input', e => pick(e.target.value));
+  for (const i of ['airport', 'days']) $(i).addEventListener('input', () => shut($('airport').value));
   $('board').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) pick(b.dataset.c, true); });
+  const view = track => { tracking.toggle(track); focused = track || focused; track ? pick(lane.code) : all(); live(); };
+  $('vLive').onclick = () => view(false); $('vTrack').onclick = () => view(true);
+  $('watch').onclick = () => { view(true); $('top').scrollIntoView({behavior: 'smooth'}); };
   $('x1').onclick = () => setSpeed(1); $('x60').onclick = () => setSpeed(60);
-  let w = innerWidth; const watch = new ResizeObserver(() => { if (innerWidth !== w) { w = innerWidth; fan(); risk(); proof(); } }); watch.observe(document.body);
+  let w = innerWidth; const watch = new ResizeObserver(() => { if (innerWidth !== w) { w = innerWidth; fan(); risk(); proof(); tracking.draw(); } }); watch.observe(document.body);
   setInterval(refresh, 3e5);
   try {
     const {createGlobe} = await import('./globe.js');
     globe = createGlobe($('globe'), {
       onLane: pick,
-      onAirport: a => { $('airport').value = closed = a; shock(); earth(); $('shock').scrollIntoView({behavior: 'smooth', block: 'center'}); },
-      onHover: (h, e) => tip(!h ? '' : h.kind === 'airport' ? h.item.text : `${h.item.call}, ${h.item.airline}\n${h.item.type}\n${num(h.item.feet)} ft, ${num(h.item.knots)} knots\nHeard ${new Date(h.item.heard * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})}`, e)});
-    globe.setClock(sky); if (P) globe.setPlanes(P.planes); earth();
+      onBox: id => tracking.choose(id, true), onDrag: () => tracking.dragged(),
+      onAirport: a => { $('airport').value = a; shut(a); if (!tracking.on()) $('shock').scrollIntoView({behavior: 'smooth', block: 'center'}); },
+      onHover: (h, e) => tip(!h ? '' : h.kind === 'airport' ? h.item.text : h.kind === 'box' ? h.item.id + (h.item.lost ? '\nMissing a scan' : h.item.late ? '\nRunning late' : '') + '\nClick to follow' : `${h.item.call}, ${h.item.airline}\n${h.item.type}\n${num(h.item.feet)} ft, ${num(h.item.knots)} knots\nHeard ${new Date(h.item.heard * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})}`, e)});
+    globe.setClock(() => tracking.on() ? tracking.time() : sky()); tracking.attach(); if (P) globe.setPlanes(P.planes); earth();
     $('in').onclick = () => globe.zoom(.82); $('out').onclick = () => globe.zoom(1.22);
   } catch (err) {
     console.error(err);

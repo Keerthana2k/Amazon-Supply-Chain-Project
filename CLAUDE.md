@@ -6,7 +6,7 @@ A public, live dashboard for US export air cargo. For each destination country i
 
 ## Scope for January 2, 2027
 
-In: the hosted globe and forecast page, scheduled updates, an Excel version of the board, a one-page memo, and a two-minute walkthrough.
+In: the simulated container tracking (built), the hosted globe and forecast page, scheduled updates, an Excel version of the board, a one-page memo, and a two-minute walkthrough.
 Out: training or adding more models, logins, paid data, a move to AWS. Stop adding features on December 29.
 
 ## Decisions already made
@@ -16,6 +16,8 @@ Out: training or adding more models, logins, paid data, a move to AWS. Stop addi
 - Live aircraft, airport and weather feeds show cargo exposed today. They do not change the monthly forecast, and the page must not imply that they do.
 - A live signal enters the forecast only if it cuts backtest error by at least 1%. Exchange rates failed this test and are left out. Live flight activity was also tested: even perfect flight data did not help. Do not retry it.
 - The AI model is Chronos-2 with its published weights, chosen on the development months. Mixing it half and half with the rival scored slightly better on the test months, but that was seen only afterwards, so it is not used.
+- Container tracking on the page is simulated (`site/track.js`, `site/tracking.js`), because companies keep parcel scans private. Always label it as simulated, and never quote its numbers as results.
+- Scans adjust space inside the month. They do not change the monthly forecast. The one real result here is the value of fresher data, below.
 - Tested on the development months and rejected: filling in silent airlines, correcting recent bias, and widening ranges lane by lane. None helped consistently, so do not retry them without a new reason.
 - The ledger (`site/data/ledger.json`) is append-only. Never edit or delete a saved forecast. Only add the actual figure.
 - The site is plain HTML with no build step. three.js is saved in `site/vendor/`.
@@ -31,6 +33,8 @@ Out: training or adding more models, logins, paid data, a move to AWS. Stop addi
 
 Do not tune anything on the test months, October 2023 to September 2026.
 
+Container tracking: the hidden total is drawn from the AI's range. Each day's scans are compared with the usual pace, and the range is updated by how well each possible total explains them. Buy space at least nine in ten outcomes need. Release space at least nine in ten would leave empty.
+
 ## Results to state accurately
 
 - With late space 30% dearer, booked three months ahead: 30% less avoidable cost than booking the most accurate simple model's forecast (90% range 22% to 37%), and 23% less than booking a plain average of the nine (14% to 29%).
@@ -38,6 +42,7 @@ Do not tune anything on the test months, October 2023 to September 2026.
 - With late space at double the price, it was about level with the plain average.
 - Its single best guess was no more accurate than that average. The gain comes from knowing the range.
 - The 80% range held the actual figure 77% to 80% of the time.
+- Fresher data (`value_of_fresh_data` in `pipeline/model.py`): if last month's cargo were already known, avoidable cost one month ahead would fall by 15% (90% range 8% to 20%), and six months ahead by 6% (4% to 9%). Late space 30% dearer, same test months. It assumes tracking counts the same cargo as the official data.
 - Call it a new combination of known ideas, not a first.
 
 ## Data caveats
@@ -68,7 +73,7 @@ Rerun the tests after changing anything in `pipeline/`. `test_no_peeking` and `t
 
 ## Status
 
-Done: data pipeline, SQL quality checks, AI model and rival, backtest, globe page, tests, and a draft update job in `deploy/github-pages.yml`.
+Done: data pipeline, SQL quality checks, AI model and rival, backtest, globe page, simulated container tracking, tests, and a draft update job in `deploy/github-pages.yml`.
 Not switched on: the update job runs only once it is copied to `.github/workflows/update.yml` and GitHub Pages is enabled with GitHub Actions as the source. It has never run, so check that the DOT, FAA and adsb.lol sites accept requests from GitHub.
 Next, in order: first hosted run, Excel version, one-page memo, walkthrough.
 

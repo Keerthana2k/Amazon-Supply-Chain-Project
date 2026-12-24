@@ -1,4 +1,5 @@
 // The 3D globe: real sunlight, live cargo aircraft, planned cargo flows and airport delays.
+// In tracking mode the live aircraft are hidden, and simulated containers and flights are drawn instead.
 import * as T from './vendor/three.module.min.js';
 import {OrbitControls} from './vendor/OrbitControls.js';
 
@@ -26,7 +27,7 @@ export function ahead(p, hours) {
   return [lat / RAD, ((lon / RAD + 540) % 360) - 180];
 }
 
-export function createGlobe(box, {onLane, onAirport, onHover}) {
+export function createGlobe(box, {onLane, onAirport, onHover, onBox, onDrag}) {
   const canvas = box.querySelector('canvas'), labels = box.querySelector('.labels');
   const draw = new T.WebGLRenderer({canvas, antialias: true, alpha: true});
   draw.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -70,18 +71,31 @@ export function createGlobe(box, {onLane, onAirport, onHover}) {
   const fleet = new T.InstancedMesh(new T.ShapeGeometry(shape), new T.MeshBasicMaterial({color: 0xffffff, side: T.DoubleSide}), 900);
   fleet.count = 0; fleet.frustumCulled = false; scene.add(fleet);
 
+  // Containers: small boxes, lighter on top. The chosen one gets a ring and a name.
+  const cube = new T.BoxGeometry(1, 0.7, 0.7), shade = [.72, .72, .55, .9, 1, .5].flatMap(v => Array(12).fill(v));
+  cube.setAttribute('color', new T.BufferAttribute(new Float32Array(shade), 3));
+  const boxes = new T.InstancedMesh(cube, new T.MeshBasicMaterial({vertexColors: true}), 300);
+  boxes.setColorAt(0, new T.Color('#fff')); boxes.count = 0; boxes.frustumCulled = false;
+  const halo = new T.Mesh(new T.RingGeometry(1.25, 1.5, 40), new T.MeshBasicMaterial({color: 0xffffff, side: T.DoubleSide, depthTest: false, transparent: true}));
+  const roads = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({color: 0x9ff0cf, transparent: true, opacity: .55}));
+  const pin = document.createElement('div'); pin.className = 'pin'; pin.hidden = true; box.append(pin);
+  halo.visible = roads.visible = false; scene.add(boxes, halo, roads);
+  const paths = new Map(), GOOD = new T.Color('#4fe0ae'), BAD = new T.Color('#ff7a52');
+  let cargo = null, shown = [], chosen = null, follow = false;
+
   let planes = [], lanes = [], airports = [], clock = () => Date.now(), hot = null, wide = 1;
   const m4 = new T.Matrix4(), up = new T.Vector3(0, 1, 0);
 
   function setLanes(list) {
     lanes = list;
     for (const f of flows.children) { f.geometry.dispose(); f.material.dispose(); }
-    flows.clear();
+    flows.clear(); paths.clear();
     for (const l of list) for (const g of l.from) {
       const a = place(...g.at), b = place(...l.to), far = a.angleTo(b), mid = a.clone().add(b);
       if (mid.length() < 0.2) mid.copy(a).cross(up);
       mid.normalize().multiplyScalar(1 + far * 0.2);
       const path = new T.CubicBezierCurve3(a, a.clone().lerp(mid, .72).setLength(1 + far * .17), b.clone().lerp(mid, .72).setLength(1 + far * .17), b);
+      if (l.selected) paths.set(g.code, path);
       const color = new T.Color(g.cut ? '#ff7a52' : l.now ? '#7f9aff' : '#c9d3ea');
       const faded = l.dim ? 0.16 : l.selected ? 1 : 0.62;
       const tube = new T.Mesh(new T.TubeGeometry(path, 56, 0.0016 + 0.0075 * g.size, 6), new T.ShaderMaterial({
@@ -131,6 +145,38 @@ export function createGlobe(box, {onLane, onAirport, onHover}) {
     fleet.instanceMatrix.needsUpdate = true;
   }
 
+  function moveBoxes() {
+    const {items, flights} = cargo(), close = Math.min(1, camera.position.length() / 3.6), size = 0.0135 * close;
+    shown = items.slice(0, 300); boxes.count = shown.length;
+    halo.visible = false; pin.hidden = true;
+    shown.forEach((b, i) => {
+      if (b.at) b.v = place(...b.at, 1.008);
+      else if (b.road) b.v = place(...b.road[0]).lerp(place(...b.road[1]), b.u).setLength(1.008);
+      else b.v = (paths.get(b.via) || [...paths.values()][0]).getPoint(b.u);
+      const out = b.v.clone().normalize(), east = up.clone().cross(out).normalize(), north = out.clone().cross(east);
+      if (b.at) b.v.addScaledVector(east, (b.slot % 5 - 2) * size * 1.25).addScaledVector(north, (Math.floor(b.slot / 5) % 5 - 1) * size * 1.05);   // Waiting containers sit side by side.
+      m4.makeBasis(east, north, out).scale(new T.Vector3(size, size, size)).setPosition(b.v);
+      boxes.setMatrixAt(i, m4); boxes.setColorAt(i, b.bad ? BAD : GOOD);
+      if (b.id !== chosen) return;
+      halo.visible = true; halo.position.copy(b.v); halo.quaternion.copy(camera.quaternion); halo.scale.setScalar(size);
+      if (follow) { camera.position.lerp(out.clone().setLength(2.3), still ? 1 : .07).setLength(T.MathUtils.lerp(camera.position.length(), 2.3, still ? 1 : .07)); }
+      if (seen(b.v)) { const [x, y] = flat(b.v); pin.hidden = false; pin.textContent = b.id; pin.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-34px)`; }
+    });
+    boxes.instanceMatrix.needsUpdate = true; boxes.instanceColor.needsUpdate = true;
+    const wing = 0.0022 * close; fleet.count = Math.min(flights.length, 900);
+    flights.forEach((f, i) => {
+      const path = paths.get(f.via) || [...paths.values()][0], v = path.getPoint(f.u), out = v.clone().normalize(), nose = path.getTangent(f.u);
+      nose.addScaledVector(out, -nose.dot(out)).normalize();
+      m4.makeBasis(nose.clone().cross(out), nose, out).scale(new T.Vector3(wing, wing, wing)).setPosition(v.addScaledVector(out, .004));
+      fleet.setMatrixAt(i, m4);
+    });
+    fleet.instanceMatrix.needsUpdate = true;
+  }
+  function setCargo(read, lines = []) {
+    cargo = read; shown = []; boxes.count = 0; halo.visible = false; pin.hidden = true; roads.visible = !!read; follow = false;
+    roads.geometry.dispose(); roads.geometry = new T.BufferGeometry().setFromPoints(lines.flat().map(p => place(...p, 1.0035)));
+  }
+
   const seen = v => v.dot(camera.position) > v.length() * 1.02;      // On the near side of the Earth.
   const flat = v => { const p = v.clone().project(camera); return [(p.x + 1) / 2 * box.clientWidth, (1 - p.y) / 2 * box.clientHeight]; };
 
@@ -149,25 +195,27 @@ export function createGlobe(box, {onLane, onAirport, onHover}) {
   function nearest(e) {
     const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
     let best = null, near = 15;
-    for (const [kind, list] of [['airport', airports], ['plane', planes]]) for (const q of list) {
+    for (const [kind, list] of [['box', shown], ['airport', airports], ['plane', cargo ? [] : planes]]) for (const q of list) {
       if (!q.v || !seen(q.v)) continue;
-      const [a, c] = flat(q.v), d = Math.hypot(a - x, c - y) + (kind === 'plane' ? 0 : 1);
+      const [a, c] = flat(q.v), d = Math.hypot(a - x, c - y) + (kind === 'airport' ? 1 : 0);
       if (d < near) { near = d; best = {kind, item: q}; }
     }
     return best;
   }
   let down = [0, 0];
-  canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; fly = null; });
+  canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; fly = null; if (follow) { follow = false; onDrag(); } });
   canvas.addEventListener('pointermove', e => { hot = nearest(e); canvas.style.cursor = hot ? 'pointer' : 'grab'; onHover(hot, e); });
   canvas.addEventListener('pointerleave', () => onHover(null));
   canvas.addEventListener('click', e => {
     if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const q = nearest(e); onHover(q, e);
     if (q?.kind === 'airport') onAirport(q.item.code);
+    if (q?.kind === 'box') onBox(q.item.id);
   });
 
   let fly = null, distance = 3.7;
   function focus(at, instant) {
+    follow = false;
     const to = place(Math.max(-35, Math.min(55, at[0])), at[1]).multiplyScalar(distance);
     if (instant || still) { camera.position.copy(to); look.update(); fly = null; } else fly = {from: camera.position.clone(), to, start: performance.now()};
   }
@@ -194,12 +242,13 @@ export function createGlobe(box, {onLane, onAirport, onHover}) {
       camera.position.copy(fly.from.clone().normalize().lerp(fly.to.clone().normalize(), e).setLength(T.MathUtils.lerp(fly.from.length(), distance, e)));
       if (k === 1) fly = null;
     }
-    look.update(); movePlanes(now);
+    look.update(); if (cargo) moveBoxes(); else movePlanes(now);
     if (!still) {
       for (const f of flows.children) f.material.uniforms.t.value = t / 2600;
       for (const r of ports.children) if (r.userData.pulse) { const k = t / 1700 % 1; r.scale.setScalar(1 + 1.4 * k); r.material.opacity = 1 - k; }
     }
     draw.render(scene, camera); setLabels();
   });
-  return {setLanes, setAirports, setPlanes: p => { planes = p; }, setClock: f => { clock = f; }, focus, zoom};
+  return {setLanes, setAirports, setPlanes: p => { planes = p; }, setClock: f => { clock = f; }, focus, zoom,
+    setCargo, choose: (id, go) => { chosen = id; follow = go; if (go) fly = null; }};
 }

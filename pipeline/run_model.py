@@ -157,6 +157,8 @@ def main(data="site/data", pipeline=None):
             for k in ("pool", "accuracy", "average"):
                 row[f"vs_{k}"] = [round(x, 4) for x in m.saving_range(scores["ai"][a, b], scores[k][a, b])]
             table.append(row)
+    fresh = [dict(r, fresh=round(r["fresh"], 5), late=round(r["late"], 5), saving=[round(x, 4) for x in r["saving"]])
+             for r in m.value_of_fresh_data(Y, brain, levels)]
     now = dt.datetime.now(dt.timezone.utc)
     known = airportsdata.load("IATA")
     used = {l["arrives"] for l in lanes} | {a for l in lanes for a in (*l["gateways"], *l["spare"])}
@@ -169,7 +171,7 @@ def main(data="site/data", pipeline=None):
         places=places, tested=[text(months[tested[0]]), text(months[tested[-1]])],
         coverage=[round(inside[b].mean(), 3) for b in range(len(m.LEADS))],
         error=[round(miss[b].sum() / total, 4) for b in range(len(m.LEADS))],
-        backtest=table, signal=gate, silent=silent_airlines(db, wide["tonnes"], codes), lanes=lanes)
+        backtest=table, fresh=fresh, signal=gate, silent=silent_airlines(db, wide["tonnes"], codes), lanes=lanes)
     p = m.PREMIUMS.index(1.3)
     middle, low, high = levels.index(0.5), levels.index(0.1), levels.index(0.9)
     entries = [dict(model="Chronos-2", made=now.date().isoformat(), data_through=result["data_through"], lane=l["code"],

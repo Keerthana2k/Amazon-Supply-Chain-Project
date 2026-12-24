@@ -123,6 +123,23 @@ def backtest(Y, cubes, ai, levels, test=TEST):
     return months, out, miss, inside
 
 
+def value_of_fresh_data(Y, ai, levels, delay=1, test=TEST):
+    """Would the AI booking cost less if last month's cargo were already known, as a tracking system could allow?
+
+    Replays the same months with data `delay` months old, and with the official data, LAG months old.
+    One row per lead and late price: regret as a share of demand for each, then the saving with its 90% range.
+    """
+    n = len(Y)
+    months = np.arange(n - test, n)
+    total, rows = Y[months].sum(), []
+    for lead in LEADS:
+        for p in PREMIUMS:
+            fresh, late = (regret(booking(ai[lead + d][months], levels, p), Y[months], p) for d in (delay, LAG))
+            rows.append(dict(premium=p, lead=lead, fresh=fresh.sum() / total, late=late.sum() / total,
+                             saving=saving_range(fresh, late)))
+    return rows
+
+
 def waiting_curve(lane_regret, volume):
     """Regret per tonne by lead for each lane: half own record, half all lanes, never falling with lead."""
     own = lane_regret.sum(1) / volume.sum(0)                         # leads x lanes

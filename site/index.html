@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Commit Clock</title>
-<meta name="claude:search" content="A live 3D globe and AI forecast for US export air cargo. It shows real cargo aircraft, airport delays and planned flows to 18 countries, and says how much aircraft space to book and whether to book now or wait. People change two prices, pick a country, close an airport to test a disruption, and see each step behind the forecast. Also a capacity planning or control tower simulator.">
+<meta name="claude:search" content="A live 3D globe and AI forecast for US export air cargo. It shows real cargo aircraft, airport delays and planned flows to 18 countries, and says how much aircraft space to book and whether to book now or wait. People change two prices, pick a country, close an airport to test a disruption, and see each step behind the forecast. Also a capacity planning or control tower simulator. A simulated view follows sample containers from truck to delivery and shows how their scans update the forecast.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -13,18 +13,27 @@
   </div>
   <div class="over">
     <header><b>Commit Clock</b><span id="live">Loading live feeds</span></header>
+    <div class="speed" role="group" aria-label="What the globe shows"><button id="vLive" aria-pressed="true">Live aircraft</button><button id="vTrack" aria-pressed="false">Track containers (simulated)</button></div>
     <h1 id="title">US export air cargo: how much space to book, and when</h1>
-    <div class="controls">
+    <div class="controls" id="controls">
       <label for="month">Departure month<select id="month"></select></label>
       <label for="late"><span>Late space costs <output id="lateOut"></output> more</span><input id="late" type="range" min="0" step="1"></label>
       <label for="rise"><span>Early price rises <output id="riseOut"></output> a month</span><input id="rise" type="range" min="0" max="1.5" step="0.05" value="0.3"></label>
     </div>
     <div class="card" id="card"></div>
+    <div class="card" id="track" hidden>
+      <div class="picks"><label for="lane2">Destination<select id="lane2"></select></label><label for="box">Container<select id="box"></select></label></div>
+      <p class="warn" id="trackNote" hidden></p><button class="act" id="reopen" hidden>Reopen the airport</button>
+      <div id="trackInfo"></div>
+      <button class="act" id="follow" aria-pressed="false">Follow on the globe</button>
+    </div>
   </div>
   <div class="foot">
-    <div class="key"><span class="k-now">Book now</span><span class="k-wait">Can wait</span><span class="k-delay">Airport delay or test closure</span><span class="k-plane">Cargo aircraft</span></div>
+    <div class="key" data-view="live"><span class="k-now">Book now</span><span class="k-wait">Can wait</span><span class="k-delay">Airport delay or test closure</span><span class="k-plane">Cargo aircraft</span></div>
+    <div class="key" data-view="track" hidden><span class="k-box">Container</span><span class="k-bad">Late or missing a scan</span><span class="k-plane">Simulated flight</span></div>
     <p id="sky"></p>
-    <div class="speed" role="group" aria-label="Aircraft speed"><button id="x1" aria-pressed="true">Real speed</button><button id="x60" aria-pressed="false">60 times faster</button></div>
+    <div class="speed" role="group" aria-label="Simulation speed" data-view="track" hidden><button id="s0" aria-pressed="false">Pause</button><button id="s1" aria-pressed="true">1 hour a second</button><button id="s6" aria-pressed="false">6 hours a second</button></div>
+    <div class="speed" role="group" aria-label="Aircraft speed" data-view="live"><button id="x1" aria-pressed="true">Real speed</button><button id="x60" aria-pressed="false">60 times faster</button></div>
   </div>
 </section>
 
@@ -39,27 +48,42 @@
   </div>
 </div></section>
 
-<section class="band deep" id="shock"><div class="in">
+<section class="band deep" id="scans"><div class="in">
+  <div class="top"><div><span class="sim">Simulated tracking</span><h2 id="learnTitle"></h2><p class="soft" id="learnText"></p></div>
+  <div class="pair"><label for="day"><span>Scans up to <output id="dayOut"></output></span><input id="day" type="range" min="0" max="30" step="1" value="8"></label>
+    <div class="row"><button class="act" id="play">Play the month</button><button class="act" id="again">Try another month</button></div></div></div>
+  <div><svg id="learn" height="300" role="img" aria-label="The forecast range narrowing as containers are scanned"></svg>
+    <div class="key" style="margin-top:8px"><span class="c1">Middle forecast after each day's scans</span><span class="c1b">80% range</span></div></div>
+  <div class="steps">
+    <article><h3>Every day: adjust the space</h3><p class="soft" id="actText"></p><p class="soft" id="oftenText"></p></article>
+    <article><h3>Every week: learn how long each step takes</h3><p class="soft" id="stepText"></p><div class="bars wideName" id="stages"></div></article>
+    <article><h3>Every hour: catch trouble early</h3><p class="soft" id="troubleText"></p><p><button class="act" id="watch">Watch it on the globe</button></p></article>
+  </div>
+  <div class="real" id="fresh"><div><h3 id="freshTitle"></h3><p class="soft" id="freshText" style="margin-top:8px"></p></div><div class="bars wideName" id="freshBars"></div></div>
+  <p class="small soft">No container here is real. Companies keep parcel scans private, so the monthly total is drawn from the AI's range, and trucks, customs times, contents and missing scans are assumptions. Airports, routes and airport shares are real. A company would connect its own scans at this point.</p>
+</div></section>
+
+<section class="band" id="shock"><div class="in">
   <div class="top"><div><h2 id="shockTitle"></h2><p class="soft" id="shockText"></p></div>
   <div class="pair"><label for="airport">Close an airport<select id="airport"></select></label><label for="days"><span>For <output id="daysOut"></output></span><input id="days" type="range" min="1" max="14" value="3"></label></div></div>
   <div class="hits" id="hits"></div>
   <p class="small soft">Empty space is what freighters from other US airports to the same country flew with, on average, over the last 12 months. It was not necessarily for sale, and moving cargo to another airport by road takes time.</p>
 </div></section>
 
-<section class="band" id="alarm"><div class="in">
+<section class="band deep" id="alarm"><div class="in">
   <div><h2 id="alarmTitle"></h2><p class="soft" id="alarmText" style="margin-top:10px"></p></div>
   <div class="scroll"><table id="alarmTable"></table></div>
   <p class="small soft">Usual cargo is the airline's monthly average over its last year of reports. A sighting is an aircraft below 12,000 feet within 40 km of a US airport. It shows that the airline still flies here, not that it carried export cargo. The Department of Transportation has not confirmed any missing report.</p>
 </div></section>
 
-<section class="band deep"><div class="in">
+<section class="band"><div class="in">
   <div class="top"><div><h2 id="proofTitle"></h2><p class="soft" id="proofText"></p></div><label for="lead2">Booked this far ahead<select id="lead2"></select></label></div>
   <svg id="proof" height="330" role="img" aria-label="Avoidable cost by late price for four methods"></svg>
   <div class="key"><span class="c1">AI range, priced by risk</span><span class="c2">Nine simple models, weighted by cost</span><span class="c3">Average of the nine</span><span class="c4">Most accurate simple model</span></div>
   <details><summary>Show the numbers</summary><div class="scroll"><table id="proofTable"></table></div></details>
 </div></section>
 
-<section class="band"><div class="in">
+<section class="band deep"><div class="in">
   <h2>How it runs, from raw data to a scored decision</h2>
   <ol class="flow" id="flow"></ol>
   <div class="two">
@@ -76,7 +100,7 @@
   </div>
 </div></section>
 
-<section class="band deep"><div class="in">
+<section class="band"><div class="in">
   <h2 id="boardTitle">All 18 destinations</h2>
   <div class="scroll"><table id="board"></table></div>
   <p class="small soft">Sources: <a href="https://www.transtats.bts.gov/Tables.asp?QO_VQ=EEE">US DOT T-100</a>, <a href="https://nasstatus.faa.gov/">FAA airport status</a>, <a href="https://aviationweather.gov/">Aviation Weather Center</a>, <a href="https://www.adsb.lol/">adsb.lol aircraft positions (ODbL)</a>, <a href="https://frankfurter.dev/">Frankfurter exchange rates</a>. Forecast model: <a href="https://huggingface.co/amazon/chronos-2">Chronos-2</a>, open weights from Amazon. Earth images: NASA. An independent project, not affiliated with Amazon.</p>

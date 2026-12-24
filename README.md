@@ -11,6 +11,8 @@ Most forecasting work stops at an accuracy score. Commit Clock goes one step fur
 
 The page shows this on a live 3D globe with real cargo aircraft, airport delays and sunlight. Those show today's exposure. They do not change the monthly forecast.
 
+A second view tracks simulated containers from truck to flight to delivery, and shows how their scans would narrow the forecast and adjust booked space during the month. No container on the page is real, because companies keep parcel scans private.
+
 This is an independent project. It is not affiliated with Amazon and uses no Amazon data.
 
 ## What it uses
@@ -49,6 +51,7 @@ Test months are October 2023 to September 2026. The AI method was chosen on Octo
 - Against the rival, the nine models weighted by cost, it was 4% cheaper at that price. That gap could be chance (90% range -1% to 8%).
 - With late space at double the price, it was about level with the plain average.
 - Its single best guess was no more accurate than that average. The gain comes from knowing the range.
+- Fresher data helps. If last month's cargo were already known, as tracking could allow, avoidable cost one month ahead would fall by 15% (90% range 8% to 20%), and six months ahead by 6% (4% to 9%). This assumes tracking counts the same cargo as the official data.
 - The 80% range held the actual figure 77% to 80% of the time.
 
 ## Limits
