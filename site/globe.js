@@ -34,7 +34,12 @@ export function createGlobe(box, {onLane, onAirport, onHover}) {
   Object.assign(look, {enablePan: false, enableDamping: !still, dampingFactor: 0.08, minDistance: 1.7, maxDistance: 7,
     rotateSpeed: 0.5, enableZoom: false});
   const images = new T.TextureLoader(), light = new T.Vector3(1, 0, 0);
-  const load = f => { const t = images.load(f); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const load = f => {                 // Fetched first, so the picture also works inside a sandboxed frame.
+    const t = new T.Texture(); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
+    fetch(f).then(r => r.blob()).then(b => images.loadAsync(URL.createObjectURL(b)))
+      .then(p => { t.image = p.image; t.needsUpdate = true; }).catch(console.error);
+    return t;
+  };
 
   const earth = new T.Mesh(new T.SphereGeometry(1, 96, 64), new T.ShaderMaterial({
     uniforms: {day: {value: load('img/earth-blue-marble.jpg')}, night: {value: load('img/earth-night.jpg')}, light: {value: light}},
