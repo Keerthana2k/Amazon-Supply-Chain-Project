@@ -50,7 +50,7 @@ jobs:
           python pipeline/run_model.py
           git config user.name "commit-clock"
           git config user.email "actions@users.noreply.github.com"
-          git add site/data/model.json site/data/network.json site/data/ledger.json
+          git add site/data/model.json site/data/network.json site/data/plans.json site/data/ledger.json
           git diff --cached --quiet || (git commit -m "Daily forecast update" && git pull --rebase --autostash && git push)
       - if: steps.forecast.outcome == 'failure'
         run: git checkout -- site/data

@@ -17,7 +17,7 @@ export function createInside({M, num, esc, tip}) {
     face([at(x, y, z + h), at(x + w, y, z + h), at(x + w, y + d, z + h), at(x, y + d, z + h)], shade(c, 1.12), a);
     face([at(x, y + d, z), at(x + w, y + d, z), at(x + w, y + d, z + h), at(x, y + d, z + h)], shade(c, .84), a);
   }
-  const text = (s, x, y, z = 0, c = '#aab4cf') => { const [a, b] = at(x, y, z); g.font = '500 13px "Red Hat Text", sans-serif'; g.textAlign = 'center'; const w = g.measureText(s).width; g.fillStyle = '#080b16b0'; g.beginPath(); g.roundRect(a - w / 2 - 7, b - 14, w + 14, 20, 5); g.fill(); g.fillStyle = c; g.fillText(s, a, b); };
+  const text = (s, x, y, z = 0, c = '#aab4cf') => { const [a, b] = at(x, y, z); g.font = '500 13px B612, sans-serif'; g.textAlign = 'center'; const w = g.measureText(s).width; g.fillStyle = '#080b16b0'; g.beginPath(); g.roundRect(a - w / 2 - 7, b - 14, w + 14, 20, 5); g.fill(); g.fillStyle = c; g.fillText(s, a, b); };
   const sort = parts => parts.sort((a, b) => a[1] - b[1] || b[0] - a[0] || a[2] - b[2]).forEach(p => box(...p));       // Back to front, right to left.
   const belt = (x, y, w) => [x, y - .3, 0, w, .6, .35, C.belt];
   const flowing = (t, from, to, y, gap, speed) => Array.from({length: Math.floor((to - from) / gap)}, (_, i) => [from + ((i * gap + t * speed) % (to - from)), y - .16, .35, .34, .32, .26, C.card]);
@@ -141,7 +141,7 @@ export function createInside({M, num, esc, tip}) {
     const every = Math.ceil(days.length / 5), starts = J.STAGES.map((s, k) => list.findIndex(q => q.stage === k));
     svg.innerHTML = days.filter((_, k) => k % every === 0).map(d => `<line x1="${left}" x2="${Wd}" y1="${y(d)}" y2="${y(d)}" stroke="var(--line)"/><text x="${left - 6}" y="${y(d) + 4}" text-anchor="end">${d % 24 ? 'noon' : now.date(d, {month: 'short', day: 'numeric'})}</text>`).join('')
       + starts.slice(1).map(k => `<line x1="${x(k)}" x2="${x(k)}" y1="6" y2="${Hg - 26}" stroke="var(--line)" stroke-dasharray="2 4"/>`).join('')
-      + `<path d="${band(0, list.length - 1)}" fill="#6f8dff" opacity=".13"/>${i ? `<path d="${band(0, i)}" fill="#6f8dff" opacity=".45"/>` : ''}<line x1="${x(i)}" x2="${x(i)}" y1="${y(all[i].high)}" y2="${y(all[i].low)}" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><text x="${left}" y="${Hg - 6}">First scan</text><text x="${Wd}" y="${Hg - 6}" text-anchor="end">Last scan</text>`;
+      + `<path d="${band(0, list.length - 1)}" fill="var(--s1)" opacity=".13"/>${i ? `<path d="${band(0, i)}" fill="var(--s1)" opacity=".45"/>` : ''}<line x1="${x(i)}" x2="${x(i)}" y1="${y(all[i].high)}" y2="${y(all[i].low)}" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><text x="${left}" y="${Hg - 6}">First scan</text><text x="${Wd}" y="${Hg - 6}" text-anchor="end">Last scan</text>`;
     svg.onpointermove = ev => { const k = Math.max(0, Math.min(list.length - 1, Math.round((ev.clientX - svg.getBoundingClientRect().left - left) / (Wd - left - 8) * (list.length - 1)))); tip(`${list[k].name}\nLikely ${now.date(all[k].low)} to ${now.date(all[k].high)}`, ev); };
     svg.onpointerleave = () => tip();
   }

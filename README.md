@@ -36,9 +36,9 @@ This is an independent project. It is not affiliated with Amazon and uses no Ama
 | Feed | Used for | Refresh |
 | --- | --- | --- |
 | US DOT T-100 market and segment tables | Demand and aircraft capacity, 2016 onward | Checked daily, published monthly about ten weeks late |
-| FAA airport status | Tonnes loading at airports with delays now | Every 30 minutes, once hosted |
-| Aviation Weather Center forecasts | Tonnes exposed to bad weather in the next 24 hours | Every 30 minutes, once hosted |
-| adsb.lol aircraft positions (ODbL 1.0) | Cargo aircraft on the globe | Every 30 minutes, once hosted |
+| FAA airport status | Tonnes loading at airports with delays now | Every few hours in practice |
+| Aviation Weather Center forecasts | Tonnes exposed to bad weather in the next 24 hours | Every few hours in practice |
+| adsb.lol aircraft positions (ODbL 1.0) | Cargo aircraft on the globe | Every few hours in practice |
 | Exchange rates | Tested daily; used only if they improve the forecast by at least 1% | Daily |
 
 ## How it runs
@@ -94,11 +94,11 @@ Reviewing only exceptions is common practice, and so is planning by cost. Rankin
 
 ## Hosting
 
-`.github/workflows/update.yml` refreshes the live feeds every 30 minutes and the forecast once a day, then puts the page on GitHub Pages at https://keerthana2k.github.io/Amazon-Supply-Chain-Project/. GitHub Pages must use GitHub Actions as its source.
+`.github/workflows/update.yml` asks GitHub to refresh the live feeds every 30 minutes and the forecast once a day. GitHub often delays scheduled jobs, so expect a refresh every few hours. Press "Run workflow" on the Actions page for one at once. The job then puts the page on GitHub Pages at https://keerthana2k.github.io/Amazon-Supply-Chain-Project/. GitHub Pages must use GitHub Actions as its source.
 
 ## Credits
 
-Earth images: NASA, as packaged by three-globe (MIT). 3D library: three.js (MIT). Aircraft data: adsb.lol contributors (ODbL 1.0). Forecast model: Chronos-2 (Apache 2.0).
+Earth and relief images: NASA, as packaged by three-globe (MIT). Country borders: Natural Earth, as packaged by world-atlas (ISC). Typeface: B612, drawn for aircraft cockpits (OFL 1.1). 3D library: three.js (MIT). Aircraft data: adsb.lol contributors (ODbL 1.0). Forecast model: Chronos-2 (Apache 2.0).
 
 ## The same design on AWS
 

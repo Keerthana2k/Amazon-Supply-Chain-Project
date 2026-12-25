@@ -3,7 +3,6 @@
 <title>Commit Clock</title>
 <meta name="claude:search" content="A live 3D globe and AI forecast for US export air cargo. It shows real cargo aircraft, airport delays and planned flows to 18 countries, and says how much aircraft space to book and whether to book now or wait. It also plans every US airport to country route, about 4,000 plans, and lists the few worth checking each month. People change two prices, pick a country, close an airport to test a disruption, and see each step behind the forecast. Also a capacity planning or control tower simulator. A simulated view follows sample containers from truck to delivery, follows one parcel through about 30 scans, and shows how scans update the forecast.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head><body>
 <main>
@@ -13,7 +12,7 @@
   </div>
   <div class="over">
     <header><b>Commit Clock</b><span id="live">Loading live feeds</span></header>
-    <div class="speed" role="group" aria-label="What the globe shows"><button id="vLive" aria-pressed="true">Live aircraft</button><button id="vNet" aria-pressed="false">Whole network</button><button id="vTrack" aria-pressed="false">Containers (simulated)</button></div>
+    <div class="speed" role="group" aria-label="What the globe shows"><button id="vNet" aria-pressed="true">Plans</button><button id="vLive" aria-pressed="false">Live aircraft</button><button id="vTrack" aria-pressed="false">Containers (simulated)</button></div>
     <h1 id="title">US export air cargo: how much space to book, and when</h1>
     <div class="controls" id="controls">
       <label for="month">Departure month<select id="month"></select></label>
@@ -31,7 +30,7 @@
   </div>
   <div class="foot">
     <div class="key" data-view="live"><span class="k-now">Book now</span><span class="k-wait">Can wait</span><span class="k-delay">Airport delay or test closure</span><span class="k-plane">Cargo aircraft</span></div>
-    <div class="key" data-view="net" hidden><span class="k-delay">Plan to check</span><span class="k-web">Every other route</span></div>
+    <div class="key" data-view="net" hidden><span class="k-call">Needs a person</span><span class="k-zone">Safe zone, on each post</span><span class="k-web">Every other route</span></div>
     <div class="key" data-view="track" hidden><span class="k-box">Container</span><span class="k-bad">Late or missing a scan</span><span class="k-plane">Simulated flight</span></div>
     <p id="sky"></p>
     <div class="speed" role="group" aria-label="Simulation speed" data-view="track" hidden><button id="s0" aria-pressed="false">Pause</button><button id="s1" aria-pressed="true">1 hour a second</button><button id="s6" aria-pressed="false">6 hours a second</button></div>
@@ -39,27 +38,33 @@
   </div>
 </section>
 
-<section class="band deep" id="network"><div class="in">
-  <div><h2 id="netTitle"></h2><p class="soft" id="netText" style="margin-top:10px"></p></div>
-  <ol class="flow" id="loop"></ol>
-  <div class="split">
-    <div><div class="top"><h3>Plans to check now</h3><label for="share"><span>Check <output id="shareOut"></output> of plans</span><input id="share" type="range" min="0" step="1"></label></div>
-      <p class="soft" id="inboxText"></p><ol class="log inbox" id="inbox" tabindex="0" aria-label="Plans to check"></ol><p class="small soft" id="inboxMore"></p></div>
-    <div class="pair"><h3 id="planTitle"></h3><p class="soft" id="planText"></p><svg id="zone" height="116" role="img" aria-label="The current plan, the safe zone and the suggested change"></svg>
-      <div class="key"><span class="c1b">Safe zone: leave a plan here alone</span></div><p class="warn" id="planWarn" hidden></p>
-      <div class="row"><button class="act" id="doChange" aria-pressed="false"></button><button class="act" id="doKeep" aria-pressed="false">Keep the plan</button></div>
-      <div class="row"><button class="act" id="showNet">Show on the globe</button><button class="act" id="saveList">Export this list</button></div>
-      <a class="act get" href="commit-clock.xlsx" download>Download the Excel workbook</a>
-      <p class="small soft">The workbook holds every open plan with live formulas, so prices can be changed there too. Its data runs through September 2026. Your choices here stay in this browser.</p></div>
-  </div>
+<section id="network">
+  <div class="band slim"><div class="in"><div class="top wide"><div><h2 id="netTitle"></h2><p class="soft" id="netText"></p></div>
+    <div class="pair"><div class="speed" role="group" aria-label="Month shown" id="months"></div><button class="act" id="replay">Replay the new data arriving</button></div></div></div></div>
+  <div class="field"><span class="up">Too much booked</span><canvas id="field" role="img" aria-label="Every open plan against its safe zone. The list below holds the plans that need a person."></canvas><span class="mid">Safe zone: leave alone</span><span class="down">Too little booked</span><div id="regions" aria-hidden="true"></div></div>
+  <div class="rack"><div class="in">
+    <div class="top"><div><h2>The plans that need a person</h2><p class="soft" id="inboxText"></p></div><label for="share"><span>Check <output id="shareOut"></output> of plans</span><input id="share" type="range" min="0" step="1"></label></div>
+    <div class="desk">
+      <div><ol class="strips" id="inbox"></ol><button class="act" id="inboxMore"></button></div>
+      <div class="sheet"><h3 id="planTitle"></h3><p id="planText"></p>
+        <svg id="zone" height="372" role="img" aria-label="The forecast range, the safe zone and the extra cost of each possible booking"></svg>
+        <div class="key"><span class="k-bell">Forecast now</span><span class="k-old">Forecast last month</span><span class="k-safe">Safe zone</span></div>
+        <h3 class="gap">Cargo carried, and this plan's month</h3><svg id="past" height="140" role="img" aria-label="Cargo carried each month, then the forecast range and the plan"></svg>
+        <p class="warn" id="planWarn" hidden></p>
+        <div class="row"><button class="act" id="doChange" aria-pressed="false"></button><button class="act" id="doKeep" aria-pressed="false">Keep the plan</button></div>
+        <div class="row"><button class="act" id="showNet">Show on the globe</button><button class="act" id="saveList">Export this list</button></div>
+        <p class="small">Blue strips need more space. Yellow strips have too much. Your choices stay in this browser. The <a href="commit-clock.xlsx" download>Excel workbook</a> holds every open plan with live formulas, through September 2026.</p></div>
+    </div>
+  </div></div>
+  <div class="band"><div class="in">
   <div class="real"><div><h3 id="curveTitle"></h3><p class="soft" id="curveText" style="margin-top:8px"></p></div><div class="bars wideName" id="curveKeep"></div></div>
   <svg id="curve" height="320" role="img" aria-label="Share of the saving kept against the share of plans checked, for four ways of picking plans"></svg>
   <div class="key"><span class="c1">Biggest expected saving</span><span class="c2">Biggest forecast change</span><span class="c3">Biggest routes</span><span class="c4">Picked at random</span></div>
   <p class="small soft">It was weaker on the three years before that, which include the pandemic. Checking 1% of plans then kept 57% of the saving (50% to 64%), and checking 5% kept 90%. The changes saved about 115,000 tonnes, when 189,000 were expected. Picking by expected saving still beat the other ways of picking. The test assumes that late space costs 30% more, that the early price rises 0.3% a month, and that releasing space loses 10% of its price. The plans shown are what this system would hold today if it had run all along. They are not any company's bookings. A line slightly above 100% means that making every small change was not always right.</p>
-</div></section>
+</div></div></section>
 
 <section class="band" id="how"><div class="in">
-  <div class="top"><div><h2 id="howTitle"></h2><p class="soft" id="howText"></p></div><label for="lane">Destination<select id="lane"></select></label></div>
+  <div class="top"><div><h2 id="howTitle"></h2><p class="soft" id="howText"></p></div><div class="pair"><label for="lane">Destination<select id="lane"></select></label><button class="act" id="prices">Change the prices</button></div></div>
   <div class="steps">
     <article class="wide"><h3>The AI reads all 18 lanes together and draws a range</h3><p class="soft" id="fanText"></p><svg id="fan" height="320" role="img" aria-label="Monthly tonnes with the AI range"></svg>
       <div class="key"><span class="c1">Carried, then AI middle forecast</span><span class="c1b">AI 50% and 80% ranges</span><span class="c0">Space to book</span></div></article>

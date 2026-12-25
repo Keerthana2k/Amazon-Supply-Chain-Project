@@ -42,7 +42,7 @@ function top() {
   const k = clock(lane), q = range(lane), v = V?.lanes[lane.code];
   const h = lane.history.slice(-24), mx = Math.max(...h, ...lane.range.map(r => at(r, .9))), X = i => i / (h.length + lane.range.length - 1) * 340 + 2, Y = v => 66 - v / mx * 60, e = [X(23), Y(h[23])];
   const band = `M${e}` + lane.range.map((r, i) => `L${X(24 + i)} ${Y(at(r, .9))}`).join('') + lane.range.map((r, i) => `L${X(24 + i)} ${Y(at(r, .1))}`).reverse().join('') + 'Z';
-  const mini = `<svg viewBox="0 0 346 68" aria-hidden="true"><path d="${band}" fill="#6f8dff" opacity=".3"/><path d="${line(h.map((v, i) => [X(i), Y(v)]))}" fill="none" stroke="var(--s1)" stroke-width="2"/><path d="${line([e, ...lane.range.map((r, i) => [X(24 + i), Y(at(r, .5))])])}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-dasharray="4 4"/><circle cx="${X(23 + M.lag + L)}" cy="${Y(booked(lane))}" r="5" fill="var(--ink)"/></svg>`;
+  const mini = `<svg viewBox="0 0 346 68" aria-hidden="true"><path d="${band}" fill="var(--s1)" opacity=".3"/><path d="${line(h.map((v, i) => [X(i), Y(v)]))}" fill="none" stroke="var(--s1)" stroke-width="2"/><path d="${line([e, ...lane.range.map((r, i) => [X(24 + i), Y(at(r, .5))])])}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-dasharray="4 4"/><circle cx="${X(23 + M.lag + L)}" cy="${Y(booked(lane))}" r="5" fill="var(--ink)"/></svg>`;
   $('card').innerHTML = `<h3>${esc(lane.name)}</h3><div class="big">${num(booked(lane))} <small>tonnes to book ${k.now ? 'now' : 'in ' + mon(bookMonth(k.best.k))}</small></div>
     <p class="soft">AI forecast ${num(at(q, .5))} tonnes, likely ${num(at(q, .1))} to ${num(at(q, .9))}.</p>${v?.active ? `<p class="warn">About ${num(v.active)} tonnes a day load at airports with delays now.</p>` : ''}${low(lane).map(a => `<p class="warn">Likely too low: ${esc(a.name)} carried ${pct(a.share[lane.code])} of this lane and is missing from the data since ${mon(add(a.last, 1))}.</p>`).join('')}${mini}<a href="#how">See how this forecast was made</a>`;
 }
@@ -76,7 +76,7 @@ function fan() {
   $('fanText').textContent = `It reads ${num((+M.data_through.slice(0, 4) - +M.data_from.slice(0, 4)) * 12 + +M.data_through.slice(5) - +M.data_from.slice(5) + 1)} months of every lane, with no tuning on this data. For ${mon(target())} it puts an 80% chance on ${num(at(range(l), .1))} to ${num(at(range(l), .9))} tonnes.`;
   svg.innerHTML = ticks(hi).map(t => `<line x1="${left}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${left - 8}" y="${y(t) + 4}" text-anchor="end">${num(t)}</text>`).join('')
     + months.map((m, i) => m.endsWith('-01') ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${m.slice(0, 4)}</text>` : '').join('')
-    + `<path d="${area(.1, .9)}" fill="#6f8dff" opacity=".22"/><path d="${area(.25, .75)}" fill="#6f8dff" opacity=".34"/>
+    + `<path d="${area(.1, .9)}" fill="var(--s1)" opacity=".22"/><path d="${area(.25, .75)}" fill="var(--s1)" opacity=".34"/>
     <path d="${line([...h.map((v, i) => [x(i), y(v)])])}" fill="none" stroke="var(--s1)" stroke-width="2"/><path d="${line([end, ...l.range.map((q, i) => [x(n + i), y(at(q, .5))])])}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-dasharray="5 4"/>
     <line id="cur" y1="10" y2="${H - 30}" stroke="var(--soft)" visibility="hidden"/><circle cx="${x(n + fi)}" cy="${y(book)}" r="6" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>`;
   svg.onpointermove = e => {
@@ -95,7 +95,7 @@ function risk() {
   const under = Math.round(share * 100);
   $('dotTitle').textContent = 'The late price picks the point to book';
   $('dotText').textContent = `Each dot is a 5% chance. With late space ${pct(M.premiums[p] - 1)} dearer, the cheapest plan covers demand ${under}% of the time and buys the rest late.`;
-  svg.innerHTML = dots.map(d => `<circle cx="${d[0]}" cy="${d[1]}" r="${r}" fill="${d[2] <= book ? 'var(--s1)' : '#33437e'}"/>`).join('')
+  svg.innerHTML = dots.map(d => `<circle cx="${d[0]}" cy="${d[1]}" r="${r}" fill="${d[2] <= book ? 'var(--s1)' : 'var(--band)'}"/>`).join('')
     + `<line x1="0" x2="${W}" y1="170" y2="170" stroke="var(--line)"/><line x1="${x(book)}" x2="${x(book)}" y1="18" y2="222" stroke="var(--ink)" stroke-width="2"/><text class="k" x="${x(book)}" y="12" text-anchor="${x(book) > W * .7 ? 'end' : x(book) < W * .3 ? 'start' : 'middle'}">Book ${num(book)}</text>`
     + simple.map(v => `<rect x="${x(v) - 1.5}" y="184" width="3" height="26" rx="1.5" fill="var(--s2)"/>`).join('')
     + `<text x="0" y="244">${num(lo)}</text><text x="${W}" y="244" text-anchor="end">${num(hi)} tonnes</text><text x="0" y="264">Orange marks: the nine simple models' forecasts</text>`;
@@ -201,7 +201,7 @@ function detail() {
   const k = clock(lane);
   $('lane').value = $('lane2').value = lane.code;
   $('howTitle').textContent = `How the ${lane.name} booking was made`;
-  $('howText').textContent = `${num(booked(lane))} tonnes for ${mon(target())}, ${k.now ? 'booked now' : 'booked in ' + mon(bookMonth(k.best.k))}. Change a price above and every step moves.`;
+  $('howText').textContent = `${num(booked(lane))} tonnes for ${mon(target())}, ${k.now ? 'booked now' : 'booked in ' + mon(bookMonth(k.best.k))}.`;
   fan(); risk(); when(); rivals();
 }
 const all = () => { top(); detail(); proof(); board(); earth(); tracking.draw(); };
@@ -239,8 +239,8 @@ if (M) {
   $('lead2').addEventListener('input', proof); for (const i of ['lane', 'lane2']) $(i).addEventListener('input', e => pick(e.target.value));
   for (const i of ['airport', 'days']) $(i).addEventListener('input', () => shut($('airport').value));
   $('board').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) pick(b.dataset.c, true); });
-  const net = await get('network.json').catch(() => null);
-  if (net) network = createNetwork({N: net, globe: () => globe, num, pct, mon, esc, tip, line, the});
+  const [net, plans] = await Promise.all([get('network.json').catch(() => null), get('plans.json').catch(() => null)]);
+  if (net && plans) network = createNetwork({N: net, P: plans, globe: () => globe, num, pct, mon, esc, tip, line, the});
   else { $('network').hidden = $('vNet').hidden = true; }
   const view = v => {                     // What the globe shows: live aircraft, the whole network, or simulated containers.
     const track = v === 'track', net = v === 'net';
@@ -254,7 +254,9 @@ if (M) {
   const smooth = () => $('top').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
   $('vLive').onclick = () => view('live'); $('vNet').onclick = () => view('net'); $('vTrack').onclick = () => view('track');
   $('watch').onclick = () => { view('track'); smooth(); }; $('showNet').onclick = () => { view('net'); smooth(); };
+  $('prices').onclick = () => { view('live'); smooth(); $('late').focus({preventScroll: true}); };
   $('x1').onclick = () => setSpeed(1); $('x60').onclick = () => setSpeed(60);
+  view(network ? 'net' : 'live');
   let w = innerWidth; const watch = new ResizeObserver(() => { if (innerWidth !== w) { w = innerWidth; fan(); risk(); proof(); tracking.draw(); network?.draw(); } }); watch.observe(document.body);
   setInterval(refresh, 3e5);
   try {
@@ -266,7 +268,7 @@ if (M) {
         if (network?.on()) return;
         $('airport').value = a; shut(a); if (!tracking.on()) $('shock').scrollIntoView({behavior: 'smooth', block: 'center'}); },
       onHover: (h, e) => tip(!h ? '' : h.kind === 'airport' ? h.item.text : h.kind === 'box' ? h.item.id + (h.item.lost ? '\nMissing a scan' : h.item.late ? '\nRunning late' : '') + '\nClick to follow' : `${h.item.call}, ${h.item.airline}\n${h.item.type}\n${num(h.item.feet)} ft, ${num(h.item.knots)} knots\nHeard ${new Date(h.item.heard * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})}`, e)});
-    globe.setClock(() => tracking.on() ? tracking.time() : sky()); tracking.attach(); if (P) globe.setPlanes(P.planes); earth();
+    globe.setClock(() => tracking.on() ? tracking.time() : sky()); tracking.attach(); if (P) globe.setPlanes(P.planes); if (network?.on()) network.paint(true); else earth();
     $('in').onclick = () => globe.zoom(.82); $('out').onclick = () => globe.zoom(1.22);
   } catch (err) {
     console.error(err);

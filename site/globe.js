@@ -43,11 +43,14 @@ export function createGlobe(box, {onLane, onAirport, onHover, onBox, onDrag}) {
   };
 
   const earth = new T.Mesh(new T.SphereGeometry(1, 96, 64), new T.ShaderMaterial({
-    uniforms: {day: {value: load('img/earth-blue-marble.jpg')}, night: {value: load('img/earth-night.jpg')}, light: {value: light}},
+    uniforms: {day: {value: load('img/earth-blue-marble.jpg')}, night: {value: load('img/earth-night.jpg')}, relief: {value: load('img/earth-relief.jpg')}, light: {value: light}},
     vertexShader: 'varying vec2 u;varying vec3 n;void main(){u=uv;n=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform sampler2D day,night;uniform vec3 light;varying vec2 u;varying vec3 n;
-      void main(){float s=dot(normalize(n),light),k=smoothstep(-.12,.18,s);
-      vec3 d=texture2D(day,u).rgb*(.35+.9*max(s,0.)),c=texture2D(night,u).rgb*1.6+texture2D(day,u).rgb*.07;
+    fragmentShader: `uniform sampler2D day,night,relief;uniform vec3 light;varying vec2 u;varying vec3 n;
+      void main(){vec3 up=normalize(n),e=normalize(vec3(up.z,0.,-up.x)+1e-5),w=cross(up,e);vec2 p=vec2(1./2048.,1./1024.);
+      float h=texture2D(relief,u).r,a=texture2D(relief,u+vec2(p.x,0.)).r-texture2D(relief,u-vec2(p.x,0.)).r,b=texture2D(relief,u+vec2(0.,p.y)).r-texture2D(relief,u-vec2(0.,p.y)).r;
+      vec3 q=normalize(up-(e*a+w*b)*2.6);                                   // Mountains catch the light.
+      float s=dot(q,light),k=smoothstep(-.12,.18,s);
+      vec3 g=pow(texture2D(day,u).rgb,vec3(.86))*1.12,d=g*(.38+.95*max(s,0.))+vec3(.5,.6,.7)*pow(max(dot(reflect(-light,up),normalize(cameraPosition-up)),0.),26.)*.07*step(h,.004),c=texture2D(night,u).rgb*1.9+g*(.17+.25*max(dot(q,up)-.93,0.));
       gl_FragColor=vec4(mix(c,d,k),1.);
       #include <colorspace_fragment>
       }`}));
@@ -66,8 +69,8 @@ export function createGlobe(box, {onLane, onAirport, onHover, onBox, onDrag}) {
   scene.add(stars, earth, air, flows, ports);
 
   // A simple aircraft outline, nose pointing to +Y.
-  const outline = [[0, 10], [1, 7], [1, 3], [9, -2], [9, -4], [1, -1.5], [.8, -6], [3.4, -8], [3.4, -9.2], [0, -8.2]];
-  const shape = new T.Shape([...outline, ...outline.slice(1, -1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => new T.Vector2(x, y)));
+  const half = [[0, 10], [1, 7], [1, 3], [9, -2], [9, -4], [1, -1.5], [.8, -6], [3.4, -8], [3.4, -9.2], [0, -8.2]];
+  const shape = new T.Shape([...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => new T.Vector2(x, y)));
   const fleet = new T.InstancedMesh(new T.ShapeGeometry(shape), new T.MeshBasicMaterial({color: 0xffffff, side: T.DoubleSide}), 900);
   fleet.count = 0; fleet.frustumCulled = false; scene.add(fleet);
 
@@ -80,8 +83,38 @@ export function createGlobe(box, {onLane, onAirport, onHover, onBox, onDrag}) {
   const roads = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({color: 0x9ff0cf, transparent: true, opacity: .55}));
   const pin = document.createElement('div'); pin.className = 'pin'; pin.hidden = true; box.append(pin);
   halo.visible = roads.visible = false; scene.add(boxes, halo, roads);
-  const web = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending}));
+  const web = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, opacity: .3}));
   web.visible = false; web.frustumCulled = false; scene.add(web);
+  // Country borders, and the outline of the country in view. A post shows one plan: the forecast range, its safe zone and the space planned.
+  const edges = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({color: 0xffffff, transparent: true, opacity: .2, depthWrite: false})), ring = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({color: 0xff5db8, depthWrite: false}));
+  const pole = (color, opacity) => { const q = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 24).translate(0, .5, 0), new T.MeshBasicMaterial({color, transparent: opacity < 1, opacity, depthWrite: opacity === 1}), 240); q.count = 0; q.frustumCulled = false; return q; };
+  const posts = [pole(0xffffff, .5), pole(0x4aa3ff, 1), pole(0xff3da8, 1)];
+  let lines = null, wanted = null;
+  scene.add(edges, ring, ...posts);
+  const trace = ids => { const v = []; for (const i of ids) { const a = lines.arcs[i]; for (let k = 0; k + 3 < a.length; k += 2) v.push(...place(a[k + 1] / lines.scale, a[k] / lines.scale, 1.0018), ...place(a[k + 3] / lines.scale, a[k + 2] / lines.scale, 1.0018)); } return new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(v, 3)); };
+  function outline(code) { wanted = code; if (!lines) return; ring.geometry.dispose(); ring.geometry = trace(lines.by[code] || []); }
+  fetch('vendor/borders.json').then(r => r.json()).then(b => { lines = b; edges.geometry = trace(b.arcs.keys()); outline(wanted); }).catch(console.error);
+  const board = document.createElement('div'); board.className = 'labels'; board.setAttribute('aria-hidden', 'true'); labels.after(board);
+  let signs = [];
+  function setPosts(list) {                                    // The full height of a post is the top of its own forecast range.
+    for (const q of signs) q.el.remove();
+    signs = [];
+    const m = new T.Matrix4(), turn = new T.Quaternion();
+    list.forEach((p, i) => {
+      const v = place(...p.at), k = p.selected ? 1.5 : 1, tall = x => (p.selected ? .5 : .2) * x / p.high, bar = (q, from, to, wide, at = i) => { m.compose(v.clone().multiplyScalar(1 + from), turn, new T.Vector3(wide * k, Math.max(.004, to - from), wide * k)); q.setMatrixAt(at, m); };
+      turn.setFromUnitVectors(new T.Vector3(0, 1, 0), v.clone().normalize());
+      bar(posts[0], tall(p.low), tall(p.high), .0085); bar(posts[0], 0, tall(p.low), .0016, list.length + i); bar(posts[1], tall(p.zone[0]), tall(p.zone[1]), .0125); bar(posts[2], tall(p.plan) - .0035, tall(p.plan) + .0035, .021);
+      if (p.selected) signs = p.signs.map(([x, text, side, kind]) => { const el = document.createElement('span'); el.className = `sign ${side} ${kind}`; el.textContent = text; board.append(el); return {el, side, v: v.clone().multiplyScalar(1 + tall(x)), foot: v}; });
+    });
+    for (const q of posts) { q.count = list.length * (q === posts[0] ? 2 : 1); q.instanceMatrix.needsUpdate = true; }
+  }
+  function setSigns() {
+    for (const q of signs) {
+      q.el.hidden = !seen(q.foot); if (q.el.hidden) continue;
+      const [x, y] = flat(q.v), w = q.wide ||= q.el.offsetWidth, a = Math.max(4, Math.min(box.clientWidth - w - 4, q.side === 'left' ? x - 18 - w : x + 18));
+      q.el.style.transform = `translate(${a.toFixed(1)}px,${(y - 11).toFixed(1)}px)`;
+    }
+  }
   const paths = new Map(), GOOD = new T.Color('#4fe0ae'), BAD = new T.Color('#ff7a52');
   let cargo = null, shown = [], chosen = null, follow = false;
 
@@ -98,7 +131,7 @@ export function createGlobe(box, {onLane, onAirport, onHover, onBox, onDrag}) {
       mid.normalize().multiplyScalar(1 + far * 0.2);
       const path = new T.CubicBezierCurve3(a, a.clone().lerp(mid, .72).setLength(1 + far * .17), b.clone().lerp(mid, .72).setLength(1 + far * .17), b);
       if (l.selected) paths.set(g.code, path);
-      const color = new T.Color(g.cut ? '#ff7a52' : l.now ? '#7f9aff' : '#c9d3ea');
+      const color = new T.Color(g.cut ? web.visible ? '#ff5db8' : '#ff7a52' : l.now ? '#7f9aff' : '#c9d3ea');
       const faded = l.dim ? 0.16 : l.selected ? 1 : 0.62;
       const tube = new T.Mesh(new T.TubeGeometry(path, 56, 0.0016 + 0.0075 * g.size, 6), new T.ShaderMaterial({
         transparent: true, depthWrite: false,
@@ -124,7 +157,7 @@ export function createGlobe(box, {onLane, onAirport, onHover, onBox, onDrag}) {
     web.visible = !!routes; web.geometry.dispose(); web.geometry = new T.BufferGeometry();
     const at = [], tint = [];
     for (const [from, to, t] of routes || []) {
-      const a = place(...from), b = place(...to), far = a.angleTo(b), s = Math.sin(far) || 1, glow = Math.min(.75, .07 + Math.sqrt(t) / 130), n = 28;
+      const a = place(...from), b = place(...to), far = a.angleTo(b), s = Math.sin(far) || 1, glow = Math.min(1, .3 + Math.sqrt(t) / 90), n = 28;
       const point = u => a.clone().multiplyScalar(Math.sin((1 - u) * far) / s).addScaledVector(b, Math.sin(u * far) / s).setLength(1.003 + far * .13 * Math.sin(Math.PI * u));
       let last = point(0);
       for (let i = 1; i <= n; i++) { const next = point(i / n); at.push(...last, ...next); tint.push(.42 * glow, .56 * glow, glow, .42 * glow, .56 * glow, glow); last = next; }
@@ -238,12 +271,21 @@ export function createGlobe(box, {onLane, onAirport, onHover, onBox, onDrag}) {
     const m = place(...a).add(place(...b)).normalize();
     focus([Math.asin(m.y) / RAD, Math.atan2(m.z, -m.x) / RAD - 180]);
   }
+  function post(a, b) {                                        // Look at the end of a route from the south, so that its post stands up.
+    const turn = ((a[1] - b[1] + 540) % 360) - 180;
+    focus([Math.max(-35, b[0] - 30), b[1] + Math.sign(turn) * Math.min(26, Math.abs(turn) * .3)]);
+  }
+  let low = false;
+  function drop(on) {                                          // Lower the Earth in the frame, to leave sky for the posts.
+    low = on; const w = box.clientWidth, h = box.clientHeight;
+    if (low) camera.setViewOffset(w, h, 0, -h * (wide < 1.25 ? .2 : .27), w, h); else camera.clearViewOffset();
+  }
   function zoom(f) { distance = Math.max(1.9, Math.min(6.5, camera.position.length() * f)); camera.position.setLength(distance); look.update(); }
 
   function resize() {
     const w = box.clientWidth, h = box.clientHeight;
     if (!w || !h) return;
-    wide = w / h; draw.setSize(w, h, false); camera.aspect = wide; camera.updateProjectionMatrix();
+    wide = w / h; draw.setSize(w, h, false); camera.aspect = wide; camera.updateProjectionMatrix(); drop(low);
     distance = wide < 1 ? 3.75 / Math.max(wide, .62) : 3.75; camera.position.setLength(distance);
   }
   const watch = new ResizeObserver(resize); watch.observe(box);
@@ -266,8 +308,8 @@ export function createGlobe(box, {onLane, onAirport, onHover, onBox, onDrag}) {
       for (const f of flows.children) f.material.uniforms.t.value = t / 2600;
       for (const r of ports.children) if (r.userData.pulse) { const k = t / 1700 % 1; r.scale.setScalar(1 + 1.4 * k); r.material.opacity = 1 - k; }
     }
-    draw.render(scene, camera); setLabels();
+    draw.render(scene, camera); setLabels(); setSigns();
   });
-  return {setLanes, setAirports, setPlanes: p => { planes = p; }, setClock: f => { clock = f; }, focus, route, zoom, setWeb,
+  return {setLanes, setAirports, setPlanes: p => { planes = p; }, setClock: f => { clock = f; }, focus, route, post, drop, zoom, setWeb, setPosts, outline,
     setCargo, choose: (id, go) => { chosen = id; follow = go; if (go) fly = null; }};
 }

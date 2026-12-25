@@ -111,7 +111,7 @@ def replay(Y, cubes, test=m.TEST, shares=(0.0, *SHARES), rules=RULES, seed=0):
                 if key == ("value", 0.01):
                     promised += gain[act & (now + lead < n)].sum()
                 if now == n + m.LAG - 1 and key == ("value", 0.01):
-                    opened = dict(ids=ids, lead=lead, held=held, new=new, gain=gain, low=low, high=high, q=q, before=before)
+                    opened = dict(ids=ids, lead=lead, held=held, new=new, gain=gain, low=low, high=high, q=q, before=before, price=price)
                 at = 0
                 for t in due:
                     k = slice(at, at + len(plans[t]["ids"]))
@@ -151,6 +151,22 @@ def routes(db):
     return wide.values, wide
 
 
+def drift(plan, routes, names, history):
+    """Every plan against its safe zone, last month and now, with more detail for the plans most worth checking.
+
+    A row holds: route, months ahead, tonnes planned, safe zone last month (low, high), safe zone now (low, high), expected saving.
+    """
+    _, _, _, low, high = review(plan["held"], plan["before"], plan["price"] / (1 + RISE))
+    r = lambda v: round(float(v), 1) if abs(v) < 100 else round(float(v))
+    index = {int(i): k for k, i in enumerate(routes)}
+    extra = [i for i in dict.fromkeys(int(i) for i in plan["ids"]) if i not in index]        # Planned earlier, but too small to plan now.
+    index |= {i: len(routes) + k for k, i in enumerate(extra)}
+    rows = [[index[int(plan["ids"][k])], int(plan["lead"][k]), *(r(plan[c][k]) if c else r(v[k]) for c, v in (("held", 0), ("", low), ("", high), ("low", 0), ("high", 0), ("gain", 0)))] for k in range(len(plan["ids"]))]
+    best = [k for k in np.argsort(-plan["gain"])[:200] if plan["gain"][k] > 0]
+    detail = [dict(now=[r(v) for v in plan["q"][k]], was=[r(v) for v in plan["before"][k]], past=[r(v) for v in history[-36:, plan["ids"][k]]]) for k in best]
+    return dict(rows=rows, detail=detail, extra=[[names[i][1], names[i][0]] for i in extra])
+
+
 def build(db, silent, pipeline=None):
     Y, wide = routes(db)
     n, country = len(wide), wide.columns.get_level_values(0).values
@@ -179,13 +195,13 @@ def build(db, silent, pipeline=None):
                   lead=int(plan["lead"][k]), held=r(plan["held"][k]), new=r(plan["new"][k]), saves=r(plan["gain"][k]), was=r(plan["before"][k, 9]),
                   now=r(plan["q"][k, 9]), limits=[r(plan["low"][k]), r(plan["high"][k])], quiet=sorted(set(quiet.get(i, []))))
              for k in order if plan["gain"][k] > 0 for i in [int(plan["ids"][k])]]
-    airports = sorted({wide.columns[i][1] for i in live} | {arrive[country[i]] for i in live if country[i] in arrive} | {x["airport"] for x in inbox})
-    return dict(
+    airports = sorted({wide.columns[i][1] for i in live} | {arrive[country[i]] for i in live if country[i] in arrive} | {wide.columns[int(i)][1] for i in plan["ids"]} | {arrive[country[int(i)]] for i in plan["ids"] if country[int(i)] in arrive})
+    return drift(plan, live, wide.columns, Y), dict(
         data_through=wide.index[-1].strftime("%Y-%m"), smallest=SMALLEST, late=LATE, rise=RISE, fee=FEE,
         tonnes=round(float(size[live].sum())), share=round(float(size[live].sum() / size.sum()), 4),
         plans=len(plan["ids"]) + len(live), reviewed=len(plan["ids"]), outside=int((plan["gain"] > 0).sum()), all_saves=round(float(np.maximum(plan["gain"], 0).sum())),
         routes=[[wide.columns[i][1], country[i], round(float(size[i]), 1)] for i in live],
-        arrives={c: arrive[c] for c in sorted({country[i] for i in live}) if c in arrive},
+        arrives={c: arrive[c] for c in sorted({country[i] for i in live} | {country[int(i)] for i in plan["ids"]}) if c in arrive},
         places={a: [round(known[a]["lat"], 2), round(known[a]["lon"], 2), CITY.get(a, known[a]["city"])] for a in airports if a in known},
         inbox=inbox,
         replay=dict(months=m.TEST, reviews=seen, each=round(seen / m.TEST), none=round(float(none.sum() / volume.sum()), 4), all=round(float(full.sum() / volume.sum()), 4),
@@ -194,6 +210,7 @@ def build(db, silent, pipeline=None):
 
 
 def write(db, silent, data="site/data", pipeline=None):
-    result = build(db, silent, pipeline)
+    plans, result = build(db, silent, pipeline)
+    (pathlib.Path(data) / "plans.json").write_text(json.dumps(plans, separators=(",", ":")))
     (pathlib.Path(data) / "network.json").write_text(json.dumps(result, separators=(",", ":")))
     print("network", len(result["routes"]), "routes,", result["plans"], "open plans, 1% keeps", result["replay"]["kept"]["value"][1])
