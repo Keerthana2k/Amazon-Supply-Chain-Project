@@ -139,7 +139,7 @@ const FIX = {
   one_airport: ['Agree on a backup airport and test its closure under What if.', 'Network planner'],
   wide: ['Book in smaller steps, and leave more of the space for later.', 'Capacity planner']};
 function riskRows() {
-  const S = Object.fromEntries(D.risks.signs.map(s => [s.id, s])), odds = s => (s.practice[0] * s.practice[1] + s.test[0] * s.test[1]) / (s.practice[1] + s.test[1]), L = D.accuracy.leads[3];
+  const S = Object.fromEntries(D.risks.signs.map(s => [s.id, s])), odds = s => s.test[0], L = D.accuracy.leads[3];
   return D.lanes.map((l, j) => {
     const on = D.risks.signs.filter(s => s.lanes.includes(l.code)); if (!on.length) return null;
     const lead = on.reduce((a, b) => (b.works - a.works || odds(b) - odds(a)) > 0 ? b : a), misses = D.accuracy.actual.map((y, t) => y[j] < L.low[t][j] || y[j] > L.high[t][j] ? Math.abs(y[j] - L.middle[t][j]) : null).filter(v => v != null), size = misses.length ? mean(misses) : 0;
