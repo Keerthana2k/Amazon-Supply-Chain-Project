@@ -1,6 +1,7 @@
 // Reads the forecast and live files, makes the booking decision, and draws every panel.
 import {createTracking} from './tracking.js';
 import {createNetwork} from './network.js';
+import {createRoutes} from './routes.js';
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const num = v => Math.round(v).toLocaleString('en-US'), pct = (v, d = 0) => (v * 100).toFixed(d) + '%';
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -9,7 +10,7 @@ const mon = (m, y = true) => MON[+m.slice(5) - 1] + (y ? ' ' + m.slice(0, 4) : '
 const the = n => /^(United|Netherlands)/.test(n) ? 'the ' + n : n;
 const COLORS = {ai: 'var(--s1)', pool: 'var(--s2)', average: 'var(--s3)', accuracy: 'var(--s4)'};
 
-let M, V, P, led = [], lane, globe, tracking, network, speed = 1;
+let M, V, P, led = [], lane, globe, tracking, network, routes, speed = 1;
 const S = () => ({p: +$('late').value, g: +$('rise').value / 100, L: +$('month').value});
 const target = () => add(M.data_through, M.lag + S().L);
 const bookMonth = k => add(M.data_through, M.lag + S().L - k);
@@ -48,6 +49,7 @@ function top() {
 }
 
 function earth() {
+  if (routes?.on()) return;
   if (network?.on()) return network.paint();
   if (!globe) return;
   const big = Math.max(...M.lanes.map(booked));
@@ -214,8 +216,8 @@ function board() {
 const since = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 6e4)); return m < 1 ? 'just now' : m < 90 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' hours ago' : Math.round(m / 1440) + ' days ago'; };
 function live() {
   const n = V ? Object.values(V.airports).filter(a => a.now).length : 0;
-  $('live').textContent = tracking?.on() ? 'Simulated month, no live data' : network?.on() ? 'Official monthly data' : !V ? 'Live feeds unavailable' : !V.feeds.faa.ok ? 'FAA feed is down' : `${n ? n + (n > 1 ? ' airports' : ' airport') + ' with delays' : 'No airport delays'}, checked ${since(V.checked)}`;
-  const sky = !tracking?.on() && !network?.on();
+  $('live').textContent = tracking?.on() ? 'Simulated month, no live data' : network?.on() || routes?.on() ? 'Official monthly data' : !V ? 'Live feeds unavailable' : !V.feeds.faa.ok ? 'FAA feed is down' : `${n ? n + (n > 1 ? ' airports' : ' airport') + ' with delays' : 'No airport delays'}, checked ${since(V.checked)}`;
+  const sky = !tracking?.on() && !network?.on() && !routes?.on();
   if (!P?.planes.length) { if (sky) $('sky').textContent = 'Aircraft positions are unavailable right now.'; return; }
   const when = new Date(P.checked), old = Date.now() - when > 36e5;
   if (sky) $('sky').textContent = `${num(P.planes.length)} cargo aircraft, ${old ? 'as reported ' + when.toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : 'positions from ' + since(P.checked)}, moved along their last heading.`;
@@ -244,17 +246,17 @@ function detail() {
   $('howText').textContent = `${num(booked(lane))} tonnes for ${mon(target())}, ${k.now ? 'booked now' : 'booked in ' + mon(bookMonth(k.best.k))}.`;
   fan(); risk(); when(); rivals(); why();
 }
-const all = () => { top(); detail(); wrong(); proof(); board(); earth(); tracking.draw(); };
+const all = () => { if (!routes?.on()) top(); detail(); wrong(); proof(); board(); earth(); tracking.draw(); };
 function pick(code, scroll) {
   lane = M.lanes.find(l => l.code === code) || lane; focused = true; all();
   const from = Object.keys(lane.gateways)[0], a = M.places[from]?.at, b = M.places[lane.arrives]?.at;
-  if (globe && !network?.on() && a && b) globe.route(a, b);
+  if (globe && !network?.on() && !routes?.on() && a && b) globe.route(a, b);
   if (scroll) $('top').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
 }
 const get = async f => { let r = await fetch('data/' + f + '?t=' + Math.floor(Date.now() / 6e4)).catch(() => null); if (!r?.ok) r = await fetch('data/' + f); if (!r.ok) throw Error(f); return r.json(); };
 async function refresh() {
   [V, P] = await Promise.all([get('live.json').catch(() => V), get('planes.json').catch(() => P)]);
-  live(); if (M) { if (!tracking?.on() && !network?.on()) top(); board(); flow(); alarm(); earth(); } if (P) { globe?.setPlanes(P.planes); setSpeed(speed); }
+  live(); if (M) { if (!tracking?.on() && !network?.on() && !routes?.on()) top(); board(); flow(); alarm(); earth(); } if (P) { globe?.setPlanes(P.planes); setSpeed(speed); }
 }
 
 // Aircraft time. With old positions, start from when they were heard. Projections restart after two hours.
@@ -283,17 +285,19 @@ if (M) {
   const [net, plans] = await Promise.all([get('network.json').catch(() => null), get('plans.json').catch(() => null)]);
   if (net && plans) network = createNetwork({N: net, P: plans, globe: () => globe, num, pct, mon, esc, tip, line, the});
   else { $('network').hidden = $('vNet').hidden = true; }
-  const view = v => {                     // What the globe shows: live aircraft, the whole network, or simulated containers.
-    const track = v === 'track', net = v === 'net';
-    for (const [i, k] of [['vLive', 'live'], ['vNet', 'net'], ['vTrack', 'track']]) $(i).setAttribute('aria-pressed', v === k);
+  let seen = '';
+  const view = v => {                     // What the globe shows: live aircraft, the whole network, every route by month, or simulated containers.
+    const track = v === 'track', net = v === 'net', way = v === 'routes';
+    seen = v; if (!way) routes?.toggle(false);
+    for (const [i, k] of [['vLive', 'live'], ['vNet', 'net'], ['vRoutes', 'routes'], ['vTrack', 'track']]) $(i).setAttribute('aria-pressed', v === k);
     for (const e of document.querySelectorAll('[data-view]')) e.hidden = e.dataset.view !== v;
-    $('track').hidden = !track; $('netCard').hidden = !net; $('controls').hidden = $('card').hidden = v !== 'live'; $('top').classList.toggle('tracking', track);
+    $('track').hidden = !track; $('netCard').hidden = !net; $('routeCard').hidden = !way; $('controls').hidden = $('card').hidden = v !== 'live'; $('top').classList.toggle('tracking', track); $('top').classList.toggle('ways', way);
     network?.toggle(net); tracking.toggle(track); focused = track || focused;
-    if (track) pick(lane.code); else { all(); if (net) network.paint(true); }
+    if (way) routes.toggle(true); else if (track) pick(lane.code); else { all(); if (net) network.paint(true); }
     live();
   };
   const smooth = () => $('top').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
-  $('vLive').onclick = () => view('live'); $('vNet').onclick = () => view('net'); $('vTrack').onclick = () => view('track');
+  $('vLive').onclick = () => view('live'); $('vNet').onclick = () => view('net'); $('vTrack').onclick = () => view('track'); $('vRoutes').onclick = () => { if (routes) view('routes'); }; $('vRoutes').disabled = true;
   $('watch').onclick = () => { view('track'); smooth(); }; $('showNet').onclick = () => { view('net'); smooth(); };
   $('prices').onclick = () => { view('live'); smooth(); $('late').focus({preventScroll: true}); };
   $('x1').onclick = () => setSpeed(1); $('x60').onclick = () => setSpeed(60);
@@ -303,16 +307,22 @@ if (M) {
   try {
     const {createGlobe} = await import('./globe.js');
     globe = createGlobe($('globe'), {
-      onLane: c => network?.on() ? network.country(c) : pick(c),
-      onBox: id => tracking.choose(id, true), onDrag: () => tracking.dragged(),
+      onLane: c => routes?.on() ? routes.airport(c) : network?.on() ? network.country(c) : pick(c),
+      onBox: id => { if (!id.startsWith('SIM')) tracking.choose(id, true); }, onDrag: () => tracking.dragged(),
+      onRoute: (kind, x) => kind === 'route' ? routes?.route(x) : routes?.lane(x[3], x[4]),
       onAirport: a => {
+        if (routes?.on()) return routes.airport(a);
         if (network?.on()) return;
         $('airport').value = a; shut(a); if (!tracking.on()) $('shock').scrollIntoView({behavior: 'smooth', block: 'center'}); },
-      onHover: (h, e) => tip(!h ? '' : h.kind === 'airport' ? h.item.text : h.kind === 'box' ? h.item.id + (h.item.lost ? '\nMissing a scan' : h.item.late ? '\nRunning late' : '') + '\nClick to follow' : `${h.item.call}, ${h.item.airline}\n${h.item.type}\n${num(h.item.feet)} ft, ${num(h.item.knots)} knots\nHeard ${new Date(h.item.heard * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})}`, e)});
+      onHover: (h, e) => tip(!h ? '' : h.kind === 'route' ? routes?.hint(h.item) : h.kind === 'web' ? `${h.item[3]} to ${new Intl.DisplayNames(['en'], {type: 'region'}).of(h.item[4])}\n${num(h.item[2])} tonnes a month\nClick for every detail` : h.kind === 'airport' ? h.item.text : h.kind === 'box' ? h.item.id.startsWith('SIM') ? h.item.id + '\nSimulated shipment' : h.item.id + (h.item.lost ? '\nMissing a scan' : h.item.late ? '\nRunning late' : '') + '\nClick to follow' : `${h.item.call}, ${h.item.airline}\n${h.item.type}\n${num(h.item.feet)} ft, ${num(h.item.knots)} knots\nHeard ${new Date(h.item.heard * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})}`, e)});
     globe.setClock(() => tracking.on() ? tracking.time() : sky()); tracking.attach(); if (P) globe.setPlanes(P.planes); if (network?.on()) network.paint(true); else earth();
     $('in').onclick = () => globe.zoom(.82); $('out').onclick = () => globe.zoom(1.22);
   } catch (err) {
     console.error(err);
     $('globe').innerHTML = '<p style="padding:40% 24px 0;text-align:center">This browser can\'t draw the 3D globe. Everything else on the page still works.</p>';
   }
+  try {
+    routes = await createRoutes({get, globe: () => globe, network: () => network, num, pct, mon, esc, tip, the, show: (v = 'routes', then) => { if (seen !== v) view(v); then?.(); }, container: id => { view('track'); tracking.choose(id, true); }});
+    $('find').disabled = $('vRoutes').disabled = false; await routes.address();
+  } catch (err) { console.error(err); $('vRoutes').hidden = true; $('find').closest('.find').hidden = true; }
 }

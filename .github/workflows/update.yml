@@ -51,7 +51,8 @@ jobs:
           python pipeline/run_model.py
           git config user.name "commit-clock"
           git config user.email "actions@users.noreply.github.com"
-          git add site/data/model.json site/data/network.json site/data/plans.json site/data/ledger.json data/drivers.csv
+          python routes/build.py || echo "The route details were not updated. The page keeps the last good ones."
+          git add site/data/routes site/data/model.json site/data/network.json site/data/plans.json site/data/ledger.json data/drivers.csv
           git diff --cached --quiet || (git commit -m "Daily forecast update" && git pull --rebase --autostash && git push)
       - id: desk                          # The operations desk and its reports. If this fails, the last good ones stay.
         if: env.FULL == 'true' && steps.forecast.outcome == 'success'
