@@ -160,3 +160,14 @@ def test_ledger_never_rewrites(tmp_path):
     rows = run_model.update_ledger(path, [e | dict(forecast=999)], {("DE", "2027-01"): 110})
     assert len(rows) == 1 and rows[0]["forecast"] == 100 and rows[0]["actual"] == 110
     assert json.loads(path.read_text()) == rows
+
+
+def test_same_inputs_same_forecast():
+    """The daily job leaves the saved forecast alone unless the cargo, the factors or the code changed."""
+    db = duckdb.connect()
+    for t in ("market", "segment"):
+        db.execute(f"create table {t} as select 2026 as YEAR, 9 as MONTH, 1000.0 as FREIGHT, 5.0 as MAIL")
+    before = run_model.inputs(db)
+    assert run_model.inputs(db) == before
+    db.execute("update market set FREIGHT = 1001")
+    assert run_model.inputs(db) != before

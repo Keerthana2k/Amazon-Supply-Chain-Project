@@ -46,7 +46,7 @@ This is an independent project. It is not affiliated with Amazon and uses no Ama
 ## How it runs
 
 1. `pipeline/fetch_history.py` downloads the DOT files.
-2. `pipeline/run_model.py` loads them into DuckDB with the queries in `sql/`, runs the quality checks, the two models (`pipeline/ai.py` and `pipeline/hybrid.py`), the backtest, the study of misses (`pipeline/aftermath.py`) and the forecasts, and adds to the ledger. It then plans the whole network (`pipeline/network.py`). The first run downloads the AI model and can take half an hour. Later runs reuse saved forecasts.
+2. `pipeline/run_model.py` loads them into DuckDB with the queries in `sql/`, runs the quality checks, the two models (`pipeline/ai.py` and `pipeline/hybrid.py`), the backtest, the study of misses (`pipeline/aftermath.py`) and the forecasts, and adds to the ledger. It then plans the whole network (`pipeline/network.py`). The first run downloads the AI model and can take half an hour. Later runs reuse saved forecasts. If the cargo data, the factors and the code are unchanged, it leaves the forecast as it is; add `--force` to run it anyway.
 3. `pipeline/fetch_live.py` turns airport trouble into tonnes at risk on each lane.
 4. `pipeline/fetch_planes.py` finds large aircraft of all-cargo airlines.
 5. `site/` is a plain web page that reads the results and refreshes itself every five minutes.
@@ -79,6 +79,7 @@ Test months are October 2023 to September 2026. The method was chosen on October
 
 - Reading 48 countries from 2004 cut the first version's cost by 7%. Adding the factor model and averaging cut it by about 11%. On the test months the total gain was 4%, which is the figure to quote.
 - The factor model alone did slightly better than the average on the practice months, but no better than the AI model in 2010 to 2015. The even split is the safer choice.
+- Training the factor model on another computer shifts the results slightly. A rerun on GitHub made the test-month saving against the rival 7% instead of 6%. The figures here come from the first scoring.
 - Leading economic indicators are the factor that helps most. Without them the gain on the practice months falls from 10.6% to 8.4%. No other group moved it by more than 0.2 points, so each of the others adds little on its own.
 - Fine-tuning Chronos-2 was tried with three recipes. None clearly beat leaving it alone. Learned weights, adjusting the range after recent misses, and customs export values did not help either.
 - Chronos-3, Amazon's newer model from December 2026, was tried in its mini and small sizes. On its own it cost about 2% more than Chronos-2. Averaged with the factor model it made no real difference. Its [training data](https://huggingface.co/amazon/chronos-3-mini/blob/main/TRAINING_DATA.md) lists the source of our cargo data up to January 2025, so past months may flatter it. Only months after that are a fair test.

@@ -1,7 +1,9 @@
 """Load T-100 with SQL, run the backtest, forecast, and write what the dashboard reads."""
 import datetime as dt
+import hashlib
 import json
 import pathlib
+import sys
 import zipfile
 
 import airportsdata
@@ -45,6 +47,20 @@ def load(raw="work/raw"):
     if problems:
         raise SystemExit(f"Data quality checks failed: {problems[:10]}")
     return db
+
+
+def inputs(db):
+    """One short code for everything the forecast is made from: the cargo data, the saved factors and our own code.
+
+    Training the factor model on another computer shifts the results slightly. With this code, the daily job can see
+    that nothing is new and leave the saved forecast and its test figures as they are.
+    """
+    rows = [db.execute(f"select YEAR, MONTH, count(*), sum(FREIGHT), sum(MAIL) from {t} group by all order by all").fetchall() for t in ("market", "segment")]
+    files = [p for d, ending in (("pipeline", "py"), ("sql", "sql")) for p in sorted(pathlib.Path(d).glob(f"*.{ending}")) if not p.name.startswith("fetch_")]
+    seen = hashlib.sha256(json.dumps(rows, default=float).encode())
+    for p in [*files, pathlib.Path("data/drivers.csv")]:
+        seen.update(p.read_bytes().replace(b"\r\n", b"\n"))
+    return seen.hexdigest()[:16]
 
 
 def exchange_rates(months):
@@ -91,8 +107,7 @@ def silent_airlines(db, wide, codes):
     return sorted(out, key=lambda a: -a["tonnes"])
 
 
-def main(data="site/data", pipeline=None):
-    pipeline = pipeline or ai.load()
+def main(data="site/data", pipeline=None, force=False):
     data = pathlib.Path(data)
     data.mkdir(parents=True, exist_ok=True)
     db = load()
@@ -105,6 +120,10 @@ def main(data="site/data", pipeline=None):
     cubes = {h: m.forecast_cube(Y, h) for h in range(1, m.LAG + max(m.LEADS) + 1)}
     n, levels = len(Y), ai.QUANTILES
     drivers.add(drivers.shift(months[-1].strftime("%Y-%m"), m.LAG))
+    made_from, saved = inputs(db), data / "model.json"
+    if not force and saved.exists() and json.loads(saved.read_text()).get("inputs") == made_from:
+        return print("Nothing new since the last forecast, so it stays as it is. Add --force to run it again.")
+    pipeline = pipeline or ai.load()
     first = n - m.TEST - m.LAG - network.FIRST - 1                         # The network replay looks this far back.
     ours, latest = hybrid.quantile_cubes(hybrid.panel(db), codes, first, pipeline)
     brain = ours["hybrid"]
@@ -181,7 +200,7 @@ def main(data="site/data", pipeline=None):
     places = {a: dict(at=[round(known[a]["lat"], 2), round(known[a]["lon"], 2)], city=network.CITY.get(a, known[a]["city"]))
               for a in sorted(used) if a in known}
     result = dict(
-        built=now.isoformat(timespec="seconds"), data_through=text(months[-1]),
+        built=now.isoformat(timespec="seconds"), inputs=made_from, data_through=text(months[-1]),
         history_months=[text(d) for d in months[-48:]], forecast_months=[text(d) for d in ahead],
         data_from=text(months[0]), lag=m.LAG, leads=m.LEADS, premiums=m.PREMIUMS, levels=levels, names=m.NAMES, groups=list(hybrid.GROUPS),
         places=places, tested=[text(months[tested[0]]), text(months[tested[-1]])],
@@ -204,4 +223,4 @@ def main(data="site/data", pipeline=None):
 
 
 if __name__ == "__main__":
-    main()
+    main(force="--force" in sys.argv)

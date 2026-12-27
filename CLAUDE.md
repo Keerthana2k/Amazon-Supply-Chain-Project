@@ -25,6 +25,7 @@ Out: any further models, logins, paid data, a move to AWS. Stop adding features 
 - Scans adjust space inside the month. They do not change the monthly forecast. The one real result here is the value of fresher data, below.
 - Tested on the development months and rejected: filling in silent airlines, correcting recent bias, and widening ranges lane by lane. None helped consistently, so do not retry them without a new reason.
 - Whole network (`pipeline/network.py`, `site/network.js`): plans are ranked by the expected saving of changing them. This is the workflow idea to lead with. Reviewers' choices stay in the browser and are not scored. The plans are practice plans, never a company's bookings.
+- `run_model.py` stops early when the cargo data, the factors and the code are all unchanged (`inputs`), because another computer trains slightly different trees and moves the test figures by a few tenths of a point. The figures quoted here come from the first scoring. A change to any file in `pipeline/` or `sql/` makes the next daily run recompute them.
 - The ledger (`site/data/ledger.json`) is append-only. Never edit or delete a saved forecast. Only add the actual figure.
 - The page's look: a dark window for the globe, then white pages like an aviation chart. Blue always means the safe zone and pink always means a plan that needs a person. On the globe, each post shows the forecast range, the safe zone and the plan. `site/data/plans.json` holds every plan for the dot chart.
 - The site is plain HTML with no build step. three.js is saved in `site/vendor/`.
