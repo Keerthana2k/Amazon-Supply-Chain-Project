@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Commit Clock: operations desk</title>
+<meta name="description" content="The daily work of planning US export air cargo: what to do first, forecast accuracy, space, risks, what-if plans, data checks and automatic reports.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="desk.css">
+</head><body>
+<header class="mast"><div class="in">
+  <div class="name"><b>Commit Clock</b><span>Operations desk</span></div>
+  <p id="fresh">Loading the forecast</p>
+  <div class="tools"><button class="act" id="settings" aria-expanded="false" aria-controls="setbox">Prices</button><a class="act" href="index.html">Globe</a></div>
+  <form class="setbox" id="setbox" hidden>
+    <label for="late">Late space costs this much more<select id="late"></select></label>
+    <label for="rise">Early price rises each month<select id="rise"><option value="0">0%</option><option value="0.003">0.3%</option><option value="0.005">0.5%</option><option value="0.01">1%</option><option value="0.02">2%</option></select></label>
+    <label for="usd">Early price per kg, in dollars<input id="usd" type="number" min="0" step="0.1" placeholder="Leave empty for tonnes"></label>
+    <p class="small soft">These are your assumptions. Costs show in tonnes of early space until you give a price. The list of open plans always uses 30%, 0.3% and a 10% loss on released space.</p>
+  </form>
+</div></header>
+<nav class="tabs" aria-label="Parts of the desk"><div class="in" role="tablist" id="tabs"></div></nav>
+<main id="desk">
+
+<section id="today" role="tabpanel" aria-labelledby="t-today">
+  <div class="lead"><h1 id="todayTitle"></h1><p class="soft" id="todayText"></p></div>
+  <div class="cols">
+    <div><h2>Do first</h2><ol class="jobs" id="jobs"></ol></div>
+    <aside><h2>Where things stand</h2><dl class="facts" id="facts"></dl></aside>
+  </div>
+  <div class="block"><div class="row2"><h2>Your actions</h2><div class="btns"><button class="act" id="newAction">Add an action</button><button class="act" id="saveLog">Save for the team</button><label class="act file">Open a saved log<input type="file" id="openLog" accept=".json"></label></div></div>
+    <p class="soft" id="actText"></p><div class="scroll"><table id="actions" class="log2"></table></div></div>
+</section>
+
+<section id="accuracy" role="tabpanel" aria-labelledby="t-accuracy" hidden>
+  <div class="lead"><h1 id="accTitle"></h1><p class="soft" id="accText"></p></div>
+  <div class="filters"><label for="aLead">Forecast made<select id="aLead"><option value="1">1 month ahead</option><option value="3" selected>3 months ahead</option><option value="6">6 months ahead</option></select></label>
+    <label for="aSpan">Months counted<select id="aSpan"><option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12" selected>Last 12 months</option><option value="36">All 36 test months</option></select></label></div>
+  <div class="cols even"><div><h2>Does each step help?</h2><p class="soft" id="stepText"></p><div class="hbars" id="steps"></div></div>
+    <div><h2>Is this month unusual?</h2><p class="soft" id="ctrlText"></p><svg id="ctrl" height="230" role="img" aria-label="Forecast error by month with its normal limits"></svg></div></div>
+  <div class="block"><h2>Where to improve</h2><p class="soft" id="paretoText"></p><div class="scroll"><table id="accTable" class="pickable"></table></div></div>
+  <div class="block" id="why"><div class="row2"><h2 id="whyTitle"></h2><a id="onGlobe" class="act">See this lane on the globe</a></div><p class="soft" id="whyText"></p>
+    <svg id="laneChart" height="280" role="img" aria-label="Actual cargo against the forecast range by month. Choose a month to see who caused the miss."></svg>
+    <div class="key"><span class="c0">Actual</span><span class="c1">Middle forecast</span><span class="c1b">Likely range (80%)</span><span class="k-miss">Outside the range</span></div>
+    <div class="cols even split2"><div><h3 id="monthTitle"></h3><p id="monthWhy"></p><div class="speed" role="group" aria-label="Split the miss by" id="dims"><button data-d="airline" aria-pressed="true">Airline</button><button data-d="airport" aria-pressed="false">US airport</button><button data-d="flight" aria-pressed="false">Kind of flight</button></div><p class="soft small" id="splitNote"></p></div>
+      <div class="diverge" id="split"></div></div></div>
+  <div class="block"><h2>Change a forecast, and see if it helped</h2><p class="soft">If you know something the data does not, record your own number. It is scored against ours when the official figure arrives. <a href="https://forecasters.org/wp-content/uploads/FVA_A-Reality-Check_Foresight29.pdf">One company that measured this</a> found that changes by hand made its forecasts about two points worse.</p>
+    <form class="inline" id="override"><label for="oLane">Destination<select id="oLane"></select></label><label for="oMonth">Month<select id="oMonth"></select></label><label for="oVal">Your forecast, tonnes<input id="oVal" type="number" min="0" required></label><label for="oWhy" class="grow">Reason<input id="oWhy" required maxlength="140"></label><button class="act solid">Record it</button></form>
+    <p class="soft" id="oNow"></p><div class="scroll"><table id="overrides"></table></div></div>
+</section>
+
+<section id="space" role="tabpanel" aria-labelledby="t-space" hidden>
+  <div class="lead"><h1 id="spaceTitle"></h1><p class="soft" id="spaceText"></p></div>
+  <div class="scroll"><table id="spaceTable" class="grid"></table></div>
+  <div class="key"><span class="q-short">Too little planned</span><span class="q-long">Too much planned</span><span class="q-ok">Inside the safe zone</span></div>
+  <div class="block"><h2 id="fillTitle"></h2><p class="soft" id="fillText"></p>
+    <div class="cols even"><svg id="fill" height="260" role="img" aria-label="How full freighters were each month, with what the forecast needs"></svg><div class="scroll"><table id="fillTable" class="pickable"></table></div></div></div>
+</section>
+
+<section id="risks" role="tabpanel" aria-labelledby="t-risks" hidden>
+  <div class="lead"><h1 id="riskTitle"></h1><p class="soft" id="riskText"></p></div>
+  <ol class="jobs risks" id="register"></ol>
+  <details id="more"><summary id="moreText"></summary><ol class="jobs risks" id="others"></ol></details>
+  <div class="block"><h2>What would hurt most</h2><p class="soft" id="stressText"></p><div class="scroll"><table id="stress"></table></div></div>
+  <div class="block"><h2>Did these signs warn in time?</h2><p class="soft" id="signText"></p><div class="scroll"><table id="signs"></table></div>
+    <p class="small soft">A miss is a month outside the 80% range, forecast three months ahead. Practice months are October 2020 to September 2023. Test months are October 2023 to September 2026. A sign counts as proven only if lanes that showed it missed at least 1.2 times as often as usual in both periods.</p></div>
+</section>
+
+<section id="whatif" role="tabpanel" aria-labelledby="t-whatif" hidden>
+  <div class="lead"><h1>Test a decision before you make it</h1><p class="soft">Describe what might happen. The desk compares three ways to respond on every lane it touches, and writes the page you would take to the meeting.</p></div>
+  <div class="cols build">
+    <form id="scene">
+      <label for="sName">Name<input id="sName" maxlength="70"></label>
+      <label for="sStart">Start from<select id="sStart"></select></label>
+      <label for="sMonth">Month<select id="sMonth"></select></label>
+      <label for="sScope">Where demand changes<select id="sScope"></select></label>
+      <label for="sDemand"><span>Demand changes by <output id="sDemandOut"></output></span><input id="sDemand" type="range" min="-50" max="50" step="5" value="0"></label>
+      <label for="sAir">Airline that stops flying<select id="sAir"></select></label>
+      <label for="sPort">US airport that closes<select id="sPort"></select></label>
+      <label for="sDays"><span>Closed for <output id="sDaysOut"></output></span><input id="sDays" type="range" min="1" max="30" value="5"></label>
+      <label for="sTruck"><span>Moving cargo by road adds <output id="sTruckOut"></output></span><input id="sTruck" type="range" min="0" max="60" step="5" value="15"></label>
+    </form>
+    <div><h2 id="sTitle"></h2><p id="sText"></p><div class="hbars" id="sOpts"></div><div class="btns"><button class="act solid" id="sSave">Keep this plan</button><button class="act" id="sBrief">Write the decision page</button><button class="act" id="sAct">Add to actions</button></div>
+      <div class="scroll"><table id="sTable"></table></div></div>
+  </div>
+  <div class="block" id="kept" hidden><h2>Plans you kept</h2><div class="scroll"><table id="sKept"></table></div></div>
+  <p class="small soft">How it works: booked space is lost in proportion to the airline's share of the lane, or the airport's share for the days it is closed, and is paid for all the same. The spare space is what freighters from other US airports flew empty over the last year. It was not necessarily for sale. The cost of moving by road is your assumption.</p>
+</section>
+
+<section id="data" role="tabpanel" aria-labelledby="t-data" hidden>
+  <div class="lead"><h1 id="dataTitle"></h1><p class="soft" id="dataText"></p></div>
+  <div class="scroll"><table id="checks" class="heat"></table></div>
+  <div class="key"><span class="q-ok2">Passed</span><span class="q-look">Worth a look</span><span class="q-bad">Problem</span></div>
+  <div class="block cols even"><div><h2 id="chkTitle"></h2><p id="chkText"></p><div class="btns"><button class="act solid" id="copyTicket">Copy the ticket</button><a class="act" id="openTicket" target="_blank" rel="noopener">Open it on GitHub</a><button class="act" id="chkAct">Add to actions</button></div><pre id="ticket" tabindex="0"></pre></div>
+    <div><h2>The query behind this check</h2><pre id="sql" tabindex="0"></pre></div></div>
+  <div class="block"><h2>What each number means</h2><p class="soft">One agreed definition for each measure, so that every report uses the same one.</p><div class="scroll"><table id="defs" class="words"></table></div></div>
+</section>
+
+<section id="yours" role="tabpanel" aria-labelledby="t-yours" hidden>
+  <div class="lead"><h1>Plan with your own cargo</h1><p class="soft" id="ownText"></p></div>
+  <div class="cols even"><div><h2>1. Your past cargo</h2><p class="soft">A CSV file with the columns country, month and tonnes. At least 12 months for each country.</p><div class="btns"><label class="act solid file">Choose a file<input type="file" id="ownHist" accept=".csv,text/csv"></label><button class="act" id="ownSample">Try it with UPS's public tonnes</button><button class="act" id="histTpl">Get the template</button></div><p id="histNote" role="status"></p></div>
+    <div><h2>2. Space you have booked</h2><p class="soft">The same three columns, for months ahead. You can skip this and use the bookings we suggest.</p><div class="btns"><label class="act solid file">Choose a file<input type="file" id="ownBook" accept=".csv,text/csv"></label><button class="act" id="bookTpl">Get the template</button><button class="act" id="ownClear">Remove my data</button></div><p id="bookNote" role="status"></p></div></div>
+  <div class="block" id="ownOut" hidden><div class="row2"><h2 id="ownTitle"></h2><button class="act" id="ownSave">Download this plan</button></div><p class="soft" id="ownSum"></p><div class="scroll"><table id="ownTable"></table></div></div>
+  <div class="block"><h2>Does this work for one company?</h2><p class="soft" id="ownTest"></p><div class="scroll"><table id="ownScores"></table></div></div>
+</section>
+
+<section id="reports" role="tabpanel" aria-labelledby="t-reports" hidden>
+  <div class="lead"><h1>Reports that write themselves</h1><p class="soft" id="repText"></p></div>
+  <div class="scroll"><table id="repTable" class="words"></table></div>
+  <div class="block"><div class="row2"><h2>Today's meeting page</h2><div class="btns"><button class="act solid" id="mMake">Print or save as PDF</button></div></div><p class="soft">It opens with last meeting's actions, then shows only what is unusual. Normal months are left out.</p><article class="paper" id="meeting"></article></div>
+  <div class="block"><h2>Earlier reports</h2><div id="archive"></div></div>
+</section>
+<p class="small soft foot2">All airlines and all cargo, not any one company's volumes. Your actions, prices and files stay in this browser. Nothing is uploaded. An independent project, not affiliated with Amazon.</p>
+</main>
+<dialog id="dlg"><form method="dialog" id="dlgForm"><h2 id="dlgTitle">Add an action</h2><label for="dWhat">What needs doing<input id="dWhat" required maxlength="200"></label><label for="dOwner">Who owns it<input id="dOwner" maxlength="60"></label><label for="dDue">Due<input id="dDue" type="date"></label><label for="dNote">Note<input id="dNote" maxlength="200"></label><div class="btns"><button class="act solid" value="ok">Save</button><button class="act" value="no" formnovalidate>Cancel</button></div></form></dialog>
+<article class="paper" id="printout" hidden></article>
+<div class="tip" id="tip" hidden></div>
+<script type="module" src="desk.js"></script>
+</body></html>

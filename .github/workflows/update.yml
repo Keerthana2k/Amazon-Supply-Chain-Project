@@ -54,6 +54,21 @@ jobs:
           python routes/build.py || echo "The route details were not updated. The page keeps the last good ones."
           git add site/data/routes site/data/model.json site/data/network.json site/data/plans.json site/data/ledger.json data/drivers.csv
           git diff --cached --quiet || (git commit -m "Daily forecast update" && git pull --rebase --autostash && git push)
+      - id: desk                          # The operations desk and its reports. If this fails, the last good ones stay.
+        if: env.FULL == 'true' && steps.forecast.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python ops/desk.py
+          python ops/reports.py
+          git add site/data/desk.json site/data/causes.json site/reports
+          git diff --cached --quiet || (git commit -m "Update the operations desk" && git pull --rebase --autostash && git push)
+      - id: workbook                      # Rebuilt only when a newer month of cargo data is in.
+        if: env.FULL == 'true' && steps.desk.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python ops/workbook.py --if-new
+          git add site/commit-clock.xlsx
+          git diff --cached --quiet || (git commit -m "Rebuild the Excel workbook" && git pull --rebase --autostash && git push)
       - if: env.FULL == 'true'              # Saved even after a failure, so that the next run starts from the files already fetched.
         uses: actions/cache/save@v6
         with:
@@ -74,6 +89,12 @@ jobs:
           pip install requests
           python pipeline/fetch_live.py
           python pipeline/fetch_planes.py
+          python ops/reports.py || echo "The daily brief was not written."
+      - if: github.event.schedule == '15 11 * * *'          # Once a day, to a team chat, if the owner has set the address.
+        continue-on-error: true
+        env:
+          REPORT_WEBHOOK: ${{ secrets.REPORT_WEBHOOK }}
+        run: python ops/send.py
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -86,3 +107,5 @@ jobs:
           artifact_name: github-pages-${{ github.run_attempt }}
       - if: steps.forecast.outcome == 'failure'
         run: echo "The daily forecast failed. See the step above." && exit 1
+      - if: steps.desk.outcome == 'failure' || steps.workbook.outcome == 'failure'
+        run: echo "The operations desk or the workbook failed. See the steps above." && exit 1

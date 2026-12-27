@@ -8,6 +8,7 @@ A public, live dashboard for US export air cargo. For each destination country i
 
 In: the whole-network workflow (built), the simulated container tracking (built), the hosted globe and forecast page, scheduled updates, an Excel version of the board, a one-page memo, and a two-minute walkthrough.
 Added on December 27, on request: a hybrid forecast that reads the factors, and a view of what happens after a miss.
+Added on December 27, on request: the operations desk (`site/desk.html`), with automatic reports.
 Out: any further models, logins, paid data, a move to AWS. Stop adding features on December 29.
 
 ## Decisions already made
@@ -31,6 +32,10 @@ Out: any further models, logins, paid data, a move to AWS. Stop adding features 
 - `data/goods.csv` is US export value by air, in thousands of dollars, by month, country and Census HS code (`exports/hs`, `AIR_VAL_MO`). It runs from October 2024 to September 2026. The Census API needs a key, so new months are added by hand. Until then the page uses the latest month it has and says so. Chapter 88 is left out because whole aircraft that fly themselves abroad count as air exports; 8807 is parts only.
 - The page's look: a dark window for the globe, then white pages like an aviation chart. Blue always means the safe zone and pink always means a plan that needs a person. On the globe, each post shows the forecast range, the safe zone and the plan. `site/data/plans.json` holds every plan for the dot chart.
 - The site is plain HTML with no build step. three.js is saved in `site/vendor/`.
+
+- Operations desk (`site/desk.html`, `site/desk.js`, Python in `ops/`): reads the saved forecast and never changes it. Keep its code out of `pipeline/` and `sql/`, because an edit there retrains the forecast. Actions, prices and uploaded files stay in the browser.
+- The desk's risk signs are fixed (`ops/risks.py`). They were set before scoring, and a sign counts as proven only if it held in both periods. Do not tune them on the test months.
+- The forecast for one company (`ops/own.py`) was chosen on the practice months from six methods, then scored once.
 
 ## Method
 
@@ -62,6 +67,8 @@ Container tracking: the hidden total is drawn from the AI's range. Each day's sc
 - Whole network, 36 test months, late space 30% dearer, price rise 0.3% a month, 10% lost on released space: changing every plan worth changing cut avoidable cost by 12% (10% to 14%). Checking 1% of plans by expected saving kept 88% of that (79% to 100%), against 58% for the biggest forecast changes, 7% for the biggest routes and 2% at random.
 - On October 2020 to September 2023 the same 1% kept 54% (46% to 62%), against 21% for the biggest forecast changes. Always say so with the 88%.
 - The hybrid made no real difference on single airport routes.
+- Operations desk: one of six warning signs held up. Lanes with one US airport handling half or more of the cargo missed 23% of the time, against 17% (practice months 30% against 19%).
+- One company's cargo, tested on 77 airlines, three months ahead, late space 30% dearer: 19% less than booking its recent average (13% to 24%). Almost all of it comes from using a range. Against the same average with a range it was 1% and could be chance. Always say both.
 - Call it a new combination of known ideas, not a first.
 
 ## Data caveats
@@ -69,6 +76,7 @@ Container tracking: the hidden total is drawn from the AI's range. Each day's sc
 - All airlines and all cargo. Never present it as any one company's volumes.
 - Monthly, and published about ten weeks after the month ends.
 - Some airlines' reports appear to be missing. Cargojet shows no cargo since February 2025 and Cargolux none since January 2026, though both still fly here. Cargojet carried about 18% of Mexico, 19% of Canada and 26% of Peru before that, so those forecasts are likely too low. `python analysis/mistakes.py` lists the gaps and the worst misses. The page's alarm lists silent airlines and checks them against the live aircraft feed. It flags forecasts and never changes them.
+- FedEx's market report equals its segment report in October and November 2025. Exports probably look about 15,000 tonnes a month (5%) too high. Inferred, not confirmed. The forecast is not changed for it, and some misses in those months are partly this.
 - Cargo carried, not cargo that found no space.
 - Prices on the page are the reader's assumptions.
 - Some transit cargo remains, most visibly Mexico via Anchorage.
@@ -84,6 +92,8 @@ python pipeline/fetch_history.py    # DOT files, a few minutes the first time
 python pipeline/run_model.py        # SQL, checks, backtest, forecasts, ledger
 python pipeline/fetch_live.py       # airport status and weather
 python pipeline/fetch_planes.py     # cargo aircraft positions
+python ops/desk.py                  # the operations desk: accuracy, causes, risks, data checks
+python ops/reports.py               # daily brief, monthly review, memo, plain tables
 python -m http.server -d site       # open http://localhost:8000
 python -m pytest -q
 ```
@@ -94,7 +104,7 @@ Rerun the tests after changing anything in `pipeline/`. `test_no_peeking`, `test
 
 Done: data pipeline, SQL quality checks, hybrid forecast and rival, backtest, the view of what happens after a miss, globe page, whole-network view and workflow, simulated container tracking, tests, and the update job in `.github/workflows/update.yml`.
 Hosting: the page address is https://keerthana2k.github.io/Amazon-Supply-Chain-Project/. It went live on December 24, 2026. FAA, weather and adsb.lol accept requests from GitHub.
-Excel: `analysis/excel.py` builds `site/commit-clock.xlsx`. Rebuild it by hand when `data_through` changes, then recalculate it in LibreOffice or Excel and save, so that the values show everywhere.
+Excel: `analysis/excel.py` builds `site/commit-clock.xlsx`. `ops/workbook.py` rebuilds and recalculates it, and the daily job runs that when `data_through` changes. Its plans must match the page, so airport ranges are scaled with `add_up` there too.
 Next: the walkthrough. The one-page memo is written outside this repository.
 
 ## Working rules

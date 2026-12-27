@@ -20,7 +20,9 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 HERE = pathlib.Path(__file__).parent
 sys.path.insert(0, str(HERE.parent / "pipeline"))
+import ai
 import airportsdata
+import hybrid
 import model as m
 import network as net
 import run_model
@@ -34,9 +36,17 @@ thin = Side(style="thin", color="D5DBEC")
 
 def open_plans():
     """Every plan open for review today, with its range."""
-    Y, wide = net.routes(run_model.load())
-    n = len(Y)
-    cubes = net.forecasts(Y, wide.columns.get_level_values(0).values, range(n - m.TEST - m.LAG - net.FIRST - 1, n))
+    db = run_model.load()
+    Y, wide = net.routes(db)
+    n, country = len(Y), wide.columns.get_level_values(0).values
+    pipeline = ai.load()
+    cubes = net.forecasts(Y, country, range(n - m.TEST - m.LAG - net.FIRST - 1, n), pipeline=pipeline)
+    # As on the page, each country's airports are scaled to add up to that country's own forecast.
+    codes = [l["code"] for l in json.loads((OUT.parent / "data/model.json").read_text())["lanes"]]
+    panel = hybrid.panel(db)
+    rows = len(panel["tonnes"])
+    ranges = hybrid.quantile_cubes(panel, codes, rows - m.TEST - m.LAG - net.FIRST - 1, pipeline)[0]["hybrid"]
+    cubes = net.add_up(cubes, country, {c: {h: q[:, j] for h, q in ranges.items()} for j, c in enumerate(codes)}, rows - n)
     plan = net.replay(Y, cubes, shares=(0.0, 0.01), rules=("value",))[-1]
     known, rows = airportsdata.load("IATA"), []
     for k, i in enumerate(plan["ids"]):

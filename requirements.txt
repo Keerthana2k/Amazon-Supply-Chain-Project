@@ -3,6 +3,7 @@ chronos-forecasting==3.0.0
 duckdb
 lightgbm
 numpy
+openpyxl
 pandas
-requests
 pytest
+requests

@@ -22,7 +22,37 @@ Nobody can recheck 4,000 plans a month, so the workflow finds the few that matte
 4. **Ask** a person about the plans with the biggest expected savings, 34 this month. Leave the rest alone.
 5. **Decide.** The person changes or keeps each plan and can export the list to Excel.
 
-`analysis/excel.py` puts every open plan in an [Excel workbook](site/commit-clock.xlsx) with live formulas, lookups and a pivot table. It is rebuilt by hand when new cargo data arrives, about once a month.
+`analysis/excel.py` puts every open plan in an [Excel workbook](site/commit-clock.xlsx) with live formulas, lookups and a pivot table. The daily job rebuilds it when new cargo data arrives, about once a month.
+
+## The operations desk
+
+[`site/desk.html`](https://keerthana2k.github.io/Amazon-Supply-Chain-Project/desk.html) turns the forecast into the daily work of a planning team. It covers the 18 largest destinations in depth and the whole network for plans.
+
+| Tab | Question it answers |
+| --- | --- |
+| Today | What needs a person this morning, most urgent first? Each item can become an action with an owner and a date. |
+| Accuracy | How far off is the forecast, does each step help, and which lanes cost the most? For every lane and month, the miss is split by airline, US airport and kind of flight. Planners can record their own forecast and see later whether it was better. |
+| Space | How does planned space compare with the forecast, and where would freighters be fuller than ever? |
+| Risks | Which lanes show a warning sign that came before misses in the past? What would hurt most if it failed? |
+| What if | What is the best response, lane by lane, if an airport closes, an airline stops or demand jumps? It writes the decision page. |
+| Data | Did the newest data pass seven checks? Each failure comes with its SQL and a ticket ready to send. |
+| Your cargo | What should one company book? It reads the company's own past tonnes and bookings in the browser. |
+| Reports | Daily brief, monthly review, one-page memo, Excel workbook and plain tables. |
+
+How it is built:
+
+- `ops/desk.py` works out accuracy, causes, space and data checks. The checks are the queries in `ops/checks/`. It reads the forecast and never changes it.
+- `ops/risks.py` tests six warning signs. `ops/own.py` tests the forecast for one company.
+- `ops/reports.py` writes the reports. `ops/workbook.py` rebuilds the Excel workbook when a new month of data arrives.
+- `ops/send.py` posts the daily brief to Slack, Teams or Chime. It does nothing until the repository has a secret named `REPORT_WEBHOOK`.
+
+What the tests found:
+
+- **Only one of six warning signs held up.** Lanes where one US airport handles at least half of the cargo missed their 80% range 23% of the time, against a usual 17% (30% against 19% on the practice months). A silent airline, a recent miss, a wide range, a moving forecast or one dominant airline did not warn reliably.
+- **One company's cargo.** 77 airlines stood in for companies, because their tonnes are public. Booked three months ahead with late space 30% dearer, the plan cost 19% less than booking the average of the last three months (90% range 13% to 24%). Almost all of that comes from booking by a range. Against the same average with its own range, the gain was 1% and could be chance (-1% to 2%).
+- **A likely error in the official data.** In October and November 2025, FedEx's trip report equals its flight-leg report, which normally runs about 15,000 tonnes higher. Transit cargo was probably counted as exports, so those two months look about 5% too high. This is our inference. Nobody has confirmed it, and the forecast is not changed for it.
+
+Limits: actions, prices and uploaded files stay in one browser, and a team shares them by sending a saved log. There is no login and no shared database.
 
 ## The page
 
@@ -73,6 +103,8 @@ python pipeline/fetch_history.py
 python pipeline/run_model.py
 python pipeline/fetch_live.py
 python pipeline/fetch_planes.py
+python ops/desk.py
+python ops/reports.py
 python -m http.server -d site
 python -m pytest -q
 ```
