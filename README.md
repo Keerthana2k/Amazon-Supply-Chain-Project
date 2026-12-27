@@ -81,6 +81,7 @@ Test months are October 2023 to September 2026. The method was chosen on October
 - The factor model alone did slightly better than the average on the practice months, but no better than the AI model in 2010 to 2015. The even split is the safer choice.
 - Leading economic indicators are the factor that helps most. Without them the gain on the practice months falls from 10.6% to 8.4%. No other group moved it by more than 0.2 points, so each of the others adds little on its own.
 - Fine-tuning Chronos-2 was tried with three recipes. None clearly beat leaving it alone. Learned weights, adjusting the range after recent misses, and customs export values did not help either.
+- Chronos-3, Amazon's newer model from December 2026, was tried in its mini and small sizes. On its own it cost about 2% more than Chronos-2. Averaged with the factor model it made no real difference. Its [training data](https://huggingface.co/amazon/chronos-3-mini/blob/main/TRAINING_DATA.md) lists the source of our cargo data up to January 2025, so past months may flatter it. Only months after that are a fair test.
 
 ### What happens after a miss?
 

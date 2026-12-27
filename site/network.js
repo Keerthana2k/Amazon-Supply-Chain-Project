@@ -61,7 +61,7 @@ export function createNetwork({N, P, globe, num, pct, mon, esc, tip, line, the})
       if (me) { pen.strokeStyle = CALL; pen.lineWidth = 2; pen.beginPath(); pen.arc(d.x, d.y, d.size + 6, 0, 7); pen.stroke(); }
       if (!spot || told.has(side) || W < 700 && told.size > 7) continue;
       told.add(side);
-      taken.push(spot); pen.textAlign = 'left'; pen.lineWidth = 4; pen.strokeStyle = '#fff'; pen.strokeText(text, spot[0], spot[1] + 12); pen.fillStyle = me ? CALL : INK; pen.fillText(text, spot[0], spot[1] + 12);
+      taken.push([spot[0] - 10, spot[1], spot[2] + 10, spot[3]]); pen.textAlign = 'left'; pen.lineWidth = 4; pen.strokeStyle = '#fff'; pen.strokeText(text, spot[0], spot[1] + 12); pen.fillStyle = me ? CALL : INK; pen.fillText(text, spot[0], spot[1] + 12);
     }
   }
   let run = 0;

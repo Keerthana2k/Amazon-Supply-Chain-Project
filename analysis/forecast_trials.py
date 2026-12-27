@@ -3,6 +3,8 @@
 The test months are cut off before anything else happens, so nothing here can see them.
 Run after pipeline/run_model.py: python analysis/forecast_trials.py
 Add --tune to also fine-tune Chronos-2 on the cargo data. That takes about half an hour without a graphics card.
+Add --newer to try Chronos-3 in place of Chronos-2. Its training data lists the source of our cargo data up to January 2025, so its
+results here may be flattered.
 
 Cost is avoidable cost as a share of cargo, averaged over four late prices and one to six months ahead.
 """
@@ -58,11 +60,20 @@ def main():
     for group, names in hybrid.GROUPS.items():
         if group != "Its own pattern":
             show(f"  chosen, without {group.lower()}", hybrid.quantile_cubes(wide, codes, start, pipeline, without=names)[0]["hybrid"], first)
+    Z = wide["tonnes"][hybrid.order(wide, codes)].values
+
+    def other(model, folder):
+        said = hybrid.backcasts(Z[:, :hybrid.READ], start, model, folder=folder)
+        return {h: np.concatenate([np.full((h, *said[:, :, 0].shape[1:]), np.nan), said[:, :, h - 1]])[:, :len(codes)] for h in range(1, hybrid.AHEAD + 1)}
+
     if "--tune" in sys.argv:
-        Z = wide["tonnes"][hybrid.order(wide, codes)].values
-        said = hybrid.backcasts(Z[:, :hybrid.READ], start, tune(pipeline, Z[:n - 36]), folder="work/tuned/said")
-        cubes = {h: np.concatenate([np.full((h, *said[:, :, 0].shape[1:]), np.nan), said[:, :, h - 1]])[:, :len(codes)] for h in range(1, hybrid.AHEAD + 1)}
-        show("AI, 48 countries, fine-tuned", cubes, first)
+        show("AI, 48 countries, fine-tuned", other(tune(pipeline, Z[:n - 36]), "work/tuned/said"), first)
+    if "--newer" in sys.argv:
+        from chronos import Chronos3Pipeline
+        for size in ("mini", "small"):
+            newer = other(Chronos3Pipeline.from_pretrained(f"amazon/chronos-3-{size}", device_map="cpu"), f"work/newer/{size}")
+            show(f"Chronos-3 {size}, 48 countries", newer, first)
+            show("  averaged with the factor model", {h: (q + ours["factors"][h]) / 2 for h, q in newer.items()}, first)
 
 
 if __name__ == "__main__":
