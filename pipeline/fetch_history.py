@@ -20,7 +20,7 @@ TABLES = {"market": ("FJD", COMMON), "segment": ("FJE", COMMON + ["PAYLOAD", "AI
 FIRST_YEAR = 2004
 
 
-def fetch_year(table, year, out, tries=4):
+def fetch_year(table, year, out, tries=8):
     code, fields = TABLES[table]
     url = URL.format(code)
     for attempt in range(tries):
@@ -39,7 +39,7 @@ def fetch_year(table, year, out, tries=4):
             problem = "site returned a page instead of a file"
         except (requests.RequestException, AttributeError) as err:
             problem = repr(err)
-        time.sleep(3 * (attempt + 1))
+        time.sleep(5 * (attempt + 1))                       # The site turns some requests away when it is busy.
     raise RuntimeError(f"T-100 {table} {year}: {problem}")
 
 
@@ -64,7 +64,7 @@ def main(folder="work/raw"):
     folder = pathlib.Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     jobs = [(folder, t, y) for t in TABLES for y in range(FIRST_YEAR, dt.date.today().year + 1)]
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(3) as pool:
         list(pool.map(refresh, jobs))
 
 
