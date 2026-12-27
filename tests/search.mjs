@@ -1,0 +1,31 @@
+// Checks that typed searches are understood. Run by test_routes.py.
+import assert from 'node:assert';
+import fs from 'node:fs';
+import {createReader} from '../site/search.js';
+const I = JSON.parse(fs.readFileSync(new URL('../site/data/routes/index.json', import.meta.url))), names = new Intl.DisplayNames(['en'], {type: 'region'});
+const read = createReader(I, c => c === 'KV' ? 'Kosovo' : names.of(c)), has = (q, want) => {
+  const got = read(q), flat = Object.fromEntries(Object.entries(got).filter(([k, v]) => v && v.length).map(([k, v]) => [k, typeof v === 'string' ? v : v.map(x => x.text ?? x).join('|')]));
+  for (const [k, v] of Object.entries(want)) assert(flat[k]?.includes(v), `${q}: expected ${k} ${v}, got ${JSON.stringify(flat)}`);
+  assert.deepEqual(Object.keys(flat).sort(), Object.keys(want).sort(), `${q}: ${JSON.stringify(flat)}`);
+};
+const june = [...I.months].reverse().find(m => m.endsWith('-06'));
+has('chips to Taiwan in June', {goods: 'Computer chips', country: 'Taiwan', month: june});
+has('Memphis to Japan', {from: 'MEM', country: 'Japan'});
+has('Korean Air from Chicago', {airline: 'Korean Air', from: 'ORD'});
+has('korea', {country: 'South Korea'});
+has('vaccines germany 2026-05', {goods: 'Vaccines', country: 'Germany', month: '2026-05'});
+has('May 2025 london', {month: '2025-05', to: 'LHR'});
+has('ORD FRA', {from: 'ORD', to: 'FRA'});
+has('salmon', {goods: 'Fish'});
+has('jet engines to the uk', {goods: 'Jet engines', country: 'United Kingdom'});
+has('air china', {airline: 'Air China'});
+has('china', {country: 'China'});
+has('turkey', {country: 'Türkiye'});
+has('sao paulo', {to: 'GRU'});
+has('new york to frankfurt', {from: 'JFK', to: 'FRA'});
+has('fedex', {airline: 'FedEx'});
+has('medicine shipments to india on air india', {goods: 'Other medicines', country: 'India', airline: 'Air India'});
+has('mexico city', {to: 'MEX'});
+has('cars', {goods: 'Cars and parts'});
+has('laptops from los angeles', {goods: 'Computers', from: 'LAX'});
+has('zzzz', {lost: 'zzzz'});

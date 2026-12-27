@@ -4,7 +4,7 @@
 
 export const STEPS = ['Packed at the warehouse', 'Left by truck', 'Reached the airport', 'Screened and in container', 'Took off', 'Landed', 'Cleared customs', 'Delivered'];
 const SPREAD = 0.15, DAILY = 0.2, WEEK = [0.75, 1.1, 1.1, 1.1, 1.05, 1.05, 0.85];      // Assumed: early or late months, daily noise, Sunday to Saturday.
-const US = {'New York': [40.71, -74.01], Philadelphia: [39.95, -75.17], Boston: [42.36, -71.06], Baltimore: [39.29, -76.61], Pittsburgh: [40.44, -80], Charlotte: [35.23, -80.84],
+export const US = {'New York': [40.71, -74.01], Philadelphia: [39.95, -75.17], Boston: [42.36, -71.06], Baltimore: [39.29, -76.61], Pittsburgh: [40.44, -80], Charlotte: [35.23, -80.84],
   Atlanta: [33.75, -84.39], Nashville: [36.16, -86.78], Memphis: [35.15, -90.05], Louisville: [38.25, -85.76], Columbus: [39.96, -83], Indianapolis: [39.77, -86.16], Chicago: [41.88, -87.63],
   Detroit: [42.33, -83.05], Milwaukee: [43.04, -87.91], 'St. Louis': [38.63, -90.2], 'Kansas City': [39.1, -94.58], Omaha: [41.26, -95.93], Minneapolis: [44.98, -93.27], 'Sioux Falls': [43.55, -96.73],
   Dallas: [32.78, -96.8], Houston: [29.76, -95.37], 'San Antonio': [29.42, -98.49], 'Oklahoma City': [35.47, -97.52], Phoenix: [33.45, -112.07], 'Las Vegas': [36.17, -115.14], 'Los Angeles': [34.05, -118.24],

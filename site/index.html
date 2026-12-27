@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Commit Clock</title>
-<meta name="claude:search" content="A live 3D globe and AI forecast for US export air cargo. It shows real cargo aircraft, airport delays and planned flows to 18 countries, and says how much aircraft space to book and whether to book now or wait. It also plans every US airport to country route, about 4,000 plans, and lists the few worth checking each month. People change two prices, pick a country, close an airport to test a disruption, and see each step behind the forecast. Also a capacity planning or control tower simulator. A simulated view follows sample containers from truck to delivery, follows one parcel through about 30 scans, and shows how scans update the forecast.">
+<meta name="claude:search" content="A live 3D globe and AI forecast for US export air cargo. It shows real cargo aircraft, airport delays and planned flows to 18 countries, and says how much aircraft space to book and whether to book now or wait. It also plans every US airport to country route, about 4,000 plans, and lists the few worth checking each month. Every airport-to-airport route can be clicked or searched to see its cargo, airlines, aircraft and goods in any of 24 months, and made-up sample shipments can be found by number. People change two prices, pick a country, close an airport to test a disruption, and see each step behind the forecast. Also a capacity planning or control tower simulator. A simulated view follows sample containers from truck to delivery, follows one parcel through about 30 scans, and shows how scans update the forecast.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="style.css">
 </head><body>
@@ -12,7 +12,8 @@
   </div>
   <div class="over">
     <header><b>Commit Clock</b><span id="live">Loading live feeds</span></header>
-    <div class="speed" role="group" aria-label="What the globe shows"><button id="vNet" aria-pressed="true">Plans</button><button id="vLive" aria-pressed="false">Live aircraft</button><button id="vTrack" aria-pressed="false">Containers (simulated)</button></div>
+    <div class="find"><label for="find"><span class="off">Search routes and shipments</span><input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="Search any route or shipment" role="combobox" aria-expanded="false" aria-controls="found2" aria-autocomplete="list" disabled></label><ul id="found2" role="listbox" aria-label="Search results" hidden></ul><p id="findNote" class="small soft" aria-live="polite"></p></div>
+    <div class="speed" role="group" aria-label="What the globe shows"><button id="vNet" aria-pressed="true">Plans</button><button id="vRoutes" aria-pressed="false">Routes</button><button id="vLive" aria-pressed="false">Live aircraft</button><button id="vTrack" aria-pressed="false">Containers (simulated)</button></div>
     <h1 id="title">US export air cargo: how much space to book, and when</h1>
     <div class="controls" id="controls">
       <label for="month">Departure month<select id="month"></select></label>
@@ -21,6 +22,13 @@
     </div>
     <div class="card" id="card"></div>
     <div class="card" id="netCard" hidden></div>
+    <div class="card" id="routeCard" hidden>
+      <div class="chip" id="chip" hidden></div>
+      <label for="rMonth"><span>Month shown: <output id="rMonthOut"></output></span><input id="rMonth" type="range" min="0" step="1"></label>
+      <div class="row"><button class="act" id="rPlay">Play</button><label for="rTint"><span class="off">Color of the lines</span><select id="rTint"><option value="size">By tonnes</option><option value="change">By yearly change</option><option value="full">By how full</option></select></label></div>
+      <p class="soft" id="rSum">Loading the routes.</p>
+      <ol class="toplist" id="rTop"></ol>
+    </div>
     <div class="card" id="track" hidden>
       <div class="picks"><label for="lane2">Destination<select id="lane2"></select></label><label for="box">Container<select id="box"></select></label></div>
       <p class="warn" id="trackNote" hidden></p><button class="act" id="reopen" hidden>Reopen the airport</button>
@@ -28,9 +36,11 @@
       <div class="row"><button class="act" id="follow" aria-pressed="false">Follow on the globe</button><button class="act" id="open">See every step</button></div>
     </div>
   </div>
+  <aside class="details" id="sheet" aria-label="Details of the chosen route or shipment" hidden></aside>
   <div class="foot">
     <div class="key" data-view="live"><span class="k-now">Book now</span><span class="k-wait">Can wait</span><span class="k-delay">Airport delay or test closure</span><span class="k-plane">Cargo aircraft</span></div>
     <div class="key" data-view="net" hidden><span class="k-call">Needs a person</span><span class="k-zone">Safe zone, on each post</span><span class="k-web">Every other route</span></div>
+    <div data-view="routes" hidden><div class="key"><span class="k-grad" data-tint="size">Few to many tonnes</span><span class="k-grad change" data-tint="change" hidden>Half as much, the same, half more</span><span class="k-grad full" data-tint="full" hidden>Empty to full</span><span class="k-plane">Freighter</span><span class="k-plane belly">Passenger flight</span><span class="k-pick">Chosen</span></div></div>
     <div class="key" data-view="track" hidden><span class="k-box">Container</span><span class="k-bad">Late or missing a scan</span><span class="k-plane">Simulated flight</span></div>
     <p id="sky"></p>
     <div class="speed" role="group" aria-label="Simulation speed" data-view="track" hidden><button id="s0" aria-pressed="false">Pause</button><button id="s1" aria-pressed="true">1 hour a second</button><button id="s6" aria-pressed="false">6 hours a second</button></div>
@@ -178,7 +188,7 @@
 <section class="band deep"><div class="in">
   <h2 id="boardTitle">All 18 destinations</h2>
   <div class="scroll"><table id="board"></table></div>
-  <p class="small soft">Sources: <a href="https://www.transtats.bts.gov/Tables.asp?QO_VQ=EEE">US DOT T-100</a>, <a href="https://nasstatus.faa.gov/">FAA airport status</a>, <a href="https://aviationweather.gov/">Aviation Weather Center</a>, <a href="https://www.adsb.lol/">adsb.lol aircraft positions (ODbL)</a>, <a href="https://frankfurter.dev/">Frankfurter exchange rates</a>. Fuel, the dollar, price indexes, trade policy uncertainty and leading indicators: <a href="https://fred.stlouisfed.org/">FRED</a>, from the EIA, Federal Reserve, BLS, <a href="https://www.policyuncertainty.com/">Baker, Bloom and Davis</a>, and OECD. Forecast models: <a href="https://huggingface.co/amazon/chronos-2">Chronos-2</a>, open weights from Amazon, and <a href="https://github.com/microsoft/LightGBM">LightGBM</a>. Earth images: NASA. An independent project, not affiliated with Amazon.</p>
+  <p class="small soft">Sources: <a href="https://www.transtats.bts.gov/Tables.asp?QO_VQ=EEE">US DOT T-100</a>, <a href="https://www.census.gov/data/developers/data-sets/international-trade.html">Census Bureau export values by air</a>, <a href="https://nasstatus.faa.gov/">FAA airport status</a>, <a href="https://aviationweather.gov/">Aviation Weather Center</a>, <a href="https://www.adsb.lol/">adsb.lol aircraft positions (ODbL)</a>, <a href="https://frankfurter.dev/">Frankfurter exchange rates</a>. Fuel, the dollar, price indexes, trade policy uncertainty and leading indicators: <a href="https://fred.stlouisfed.org/">FRED</a>, from the EIA, Federal Reserve, BLS, <a href="https://www.policyuncertainty.com/">Baker, Bloom and Davis</a>, and OECD. Forecast models: <a href="https://huggingface.co/amazon/chronos-2">Chronos-2</a>, open weights from Amazon, and <a href="https://github.com/microsoft/LightGBM">LightGBM</a>. Earth images: NASA. An independent project, not affiliated with Amazon.</p>
 </div></section>
 </main><div class="tip" id="tip" hidden></div>
 <script type="module" src="app.js"></script>

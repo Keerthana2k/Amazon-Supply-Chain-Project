@@ -32,6 +32,22 @@ A second view tracks simulated containers from truck to flight to delivery, and 
 
 This is an independent project. It is not affiliated with Amazon and uses no Amazon data.
 
+## The Routes view
+
+On the globe, choose Routes. Each of the 969 lines is one US airport to one airport abroad. Click a line, or search for one, to see that route in any of 24 months:
+
+- tonnes carried, against a year earlier and against any other month you pick
+- which airlines carried it, on which aircraft, how many flights, how full, and how long they flew
+- what the US flew to that country in that month, by value
+- the space planned ahead on that lane
+- sample shipments, which are **simulated**
+
+The search box understands places, airport codes, countries, airlines, goods, months and shipment numbers, such as "chips to Taiwan in June" or `SIM-MEMNRT-2609-001`. An address such as `#route=MEM-NRT-2026-09`, `#route=MEM-JP-2026-09` or `#ship=SIM-MEMNRT-2609-001` opens the same thing directly.
+
+Three things to know. Cargo is counted where it was loaded and unloaded, while flights are counted non-stop, so the two can differ when a plane stops on the way. Customs values are by country, not by airport, and they are in dollars, not weight. Planes on the lines show how many were in the air at once on average, not live positions.
+
+`routes/build.py` and `routes/routes.sql` make the files in `site/data/routes/`. They sit apart from `pipeline/`, so changing them never retrains the forecast.
+
 ## What it uses
 
 | Feed | Used for | Refresh |

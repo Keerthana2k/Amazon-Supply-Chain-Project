@@ -152,7 +152,7 @@ export function createNetwork({N, P, globe, num, pct, mon, esc, tip, line, the})
       <div class="row"><button class="act" id="netBack">Back</button><button class="act" id="netNext">Next plan</button></div><a href="#network">See every plan</a>`;
     $('netNext').onclick = () => go((cur + 1) % l.length); $('netBack').onclick = () => go((cur + l.length - 1) % l.length);
     if (!g) return;
-    g.setWeb(N.routes.filter(r => N.arrives[r[1]] && N.places[r[0]]).map(r => [spot(r[0]), to(r[1]), r[2]]));
+    g.setWeb(N.routes.filter(r => N.arrives[r[1]] && N.places[r[0]]).map(r => [spot(r[0]), to(r[1]), r[2], r[0], r[1]]));
     g.setLanes([...by].map(([c, q]) => ({code: c, name: country(c), to: to(c), now: true, selected: c === x.country, dim: c !== x.country, weight: q[0].saves,
       from: [...new Map(q.map(p => [p.airport, p])).values()].map(p => ({code: p.airport, at: spot(p.airport), size: Math.sqrt(p.saves / big) * .8 + .1, cut: true}))})));
     g.setPosts([...by].map(([c, q]) => { const p = q.find(z => z.i === cur) || q[0], d = P.detail[p.i].now; return {at: to(c), low: d[1], high: d[17], zone: p.limits, plan: p.held, selected: c === x.country, signs: [[d[17], `Could reach ${tonnes(d[17])} t`, 'right', ''], [p.held, `Plan ${tonnes(p.held)} t`, 'left', 'plan'], [(p.limits[0] + p.limits[1]) / 2, `Safe zone ${tonnes(p.limits[0])} to ${tonnes(p.limits[1])} t`, 'right', 'safe']]}; }));
@@ -192,5 +192,7 @@ export function createNetwork({N, P, globe, num, pct, mon, esc, tip, line, the})
   $('doChange').onclick = () => decide('change'); $('doKeep').onclick = () => decide('keep'); $('saveList').onclick = save;
   draw(); document.fonts?.ready.then(() => sketch());
   const first = new IntersectionObserver(q => { if (q[0].isIntersecting) { first.disconnect(); play(); } }, {threshold: .35}); first.observe(field);
-  return {draw, paint, on: () => on, toggle: next => { on = next; if (!on) { globe()?.setWeb(null); globe()?.setPosts([]); globe()?.outline(null); globe()?.drop(false); } }, country: c => { const i = list().findIndex(x => x.country === c); if (i >= 0) go(i); }};
+  return {draw, paint, on: () => on, toggle: next => { on = next; if (!on) { globe()?.setWeb(null); globe()?.setPosts([]); globe()?.outline(null); globe()?.drop(false); } }, plans: (airport, c) => dots.filter(d => d.airport === airport && d.country === c).map(d => ({month: when[d.lead], held: d.held, lo: d.lo, hi: d.hi, rank: d.rank})).sort((a, b) => a.month < b.month ? -1 : 1),
+    open: rank => { while (share < most - 1 && rank >= list().length) share++; $('share').value = share; go(rank); }, reach: () => N.inbox.length,
+    country: c => { const i = list().findIndex(x => x.country === c); if (i >= 0) go(i); }};
 }
