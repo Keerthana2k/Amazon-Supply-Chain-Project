@@ -16,6 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / "pipeline"))
 import ai
 import hybrid
 import model as m
+import network
 import run_model
 
 LEAD, PREMIUM = 3, 1.3
@@ -61,7 +62,7 @@ def main():
         if guess.sum() > 3000 and i >= n - 72:
             notes.append((months[i], NAMES.get(airlines[a], airlines[a]), round(guess.sum()), "filed again" if back else "not yet"))
 
-    brain = hybrid.quantile_cubes(hybrid.panel(db), codes, n - m.TEST - h, ai.load())[0]["hybrid"][h]
+    brain = hybrid.quantile_cubes(hybrid.panel(db), codes, n - m.TEST - m.LAG - network.FIRST - 1, ai.load())[0]["hybrid"][h]
     cube9 = m.forecast_cube(Y, h)
     test = np.arange(n - m.TEST, n)
     book = m.booking(brain[test], ai.QUANTILES, PREMIUM)
