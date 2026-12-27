@@ -7,7 +7,8 @@ A public, live dashboard for US export air cargo. For each destination country i
 ## Scope for January 2, 2027
 
 In: the whole-network workflow (built), the simulated container tracking (built), the hosted globe and forecast page, scheduled updates, an Excel version of the board, a one-page memo, and a two-minute walkthrough.
-Out: training or adding more models, logins, paid data, a move to AWS. Stop adding features on December 29.
+Added on December 27, on request: a hybrid forecast that reads the factors, and a view of what happens after a miss.
+Out: any further models, logins, paid data, a move to AWS. Stop adding features on December 29.
 
 ## Decisions already made
 
@@ -15,7 +16,10 @@ Out: training or adding more models, logins, paid data, a move to AWS. Stop addi
 - Demand comes from the DOT T-100 **market** table and capacity from the **segment** table. Summing flight legs overstates demand, because Asian freighters refuel in Anchorage.
 - Live aircraft, airport and weather feeds show cargo exposed today. They do not change the monthly forecast, and the page must not imply that they do.
 - A live signal enters the forecast only if it cuts backtest error by at least 1%. Exchange rates failed this test and are left out. Live flight activity was also tested: even perfect flight data did not help. Do not retry it.
-- The AI model is Chronos-2 with its published weights, chosen on the development months. Mixing it half and half with the rival scored slightly better on the test months, but that was seen only afterwards, so it is not used.
+- The forecast is a hybrid (`pipeline/hybrid.py`): half Chronos-2 with its published weights, reading 48 countries together from 2004, and half that same range corrected by a LightGBM quantile model that reads 56 factors. It was chosen on the development months and frozen before the test months were scored, once. Do not score variants on the test months.
+- Tried on the development months and rejected: fine-tuning Chronos-2 (three recipes), learned weights, adjusting the range after recent misses, calendar or economic series fed straight into Chronos-2, and customs export values for the newest month. `python analysis/forecast_trials.py` repeats the main ones.
+- `data/drivers.csv` holds the world factors as they stood in each decision month. It is append-only. Never refill it with today's revised figures, because that would leak the future into the backtest.
+- Airport routes are scaled to add up to their country's forecast (`add_up` in `pipeline/network.py`).
 - Container tracking on the page is simulated (`site/track.js`, `site/tracking.js`; the parcel's steps are in `site/journey.js` and drawn by `site/inside.js`), because companies keep parcel scans private. Always label it as simulated, and never quote its numbers as results.
 - The section comparing this with Amazon uses only what Amazon has published, with links. Its internal export tools are not public. Do not guess at them.
 - Scans adjust space inside the month. They do not change the monthly forecast. The one real result here is the value of fresher data, below.
@@ -27,12 +31,13 @@ Out: training or adding more models, logins, paid data, a move to AWS. Stop addi
 
 ## Method
 
-1. Chronos-2 (`pipeline/ai.py`) reads all 18 lanes together and gives 19 points of the range for each month ahead.
+1. Chronos-2 (`pipeline/ai.py`) reads 48 countries together and gives 19 points of the range for each month ahead. The factor model (`pipeline/hybrid.py`) learns from 78 countries where that range was too high or too low. The forecast is the average of the two, point by point. It is trained again every 12 months on published months only.
 2. The booking is the point where demand is covered (late price - 1) / late price of the time. At 30% dearer, that is 23%.
 3. Rival: nine simple forecasters at eleven booking levels, weighted by recent regret (`pool_booking` in `pipeline/model.py`).
 4. Regret = booked + premium x shortfall - demand. Unused space is wasted.
 5. Regret at one to six months ahead gives the value of waiting. The page compares it with the price rise the reader sets.
-6. The ledger saves the AI booking and the rival booking, to be scored when official figures arrive.
+6. `pipeline/aftermath.py` measures what follows a miss: size, cost, how long it lasts, and what monthly checks win back.
+7. The ledger saves our booking and the rival booking, to be scored when official figures arrive.
 
 Whole network: each plan is made six months ahead and has a safe zone. Below it, buying more pays. Above it, releasing pays. Each month `review` finds the best change to every plan and its expected saving, and `replay` tests which plans a person should check.
 
@@ -42,14 +47,18 @@ Container tracking: the hidden total is drawn from the AI's range. Each day's sc
 
 ## Results to state accurately
 
-- With late space 30% dearer, booked three months ahead: 30% less avoidable cost than booking the most accurate simple model's forecast (90% range 22% to 37%), and 23% less than booking a plain average of the nine (14% to 29%).
-- Against the rival, the nine models weighted by cost, it was 4% cheaper at that price. That gap could be chance (90% range -1% to 8%).
-- With late space at double the price, it was about level with the plain average.
-- Its single best guess was no more accurate than that average. The gain comes from knowing the range.
-- The 80% range held the actual figure 77% to 80% of the time.
-- Fresher data (`value_of_fresh_data` in `pipeline/model.py`): if last month's cargo were already known, avoidable cost one month ahead would fall by 15% (90% range 8% to 20%), and six months ahead by 6% (4% to 9%). Late space 30% dearer, same test months. It assumes tracking counts the same cargo as the official data.
-- Whole network, 36 test months, late space 30% dearer, price rise 0.3% a month, 10% lost on released space: changing every plan worth changing cut avoidable cost by 13% (11% to 15%). Checking 1% of plans by expected saving kept 89% of that (81% to 97%), against 59% for the biggest forecast changes, 9% for the biggest routes and 2% at random.
-- On October 2020 to September 2023 the same 1% kept 57% (50% to 64%), against 27% for the biggest forecast changes. Always say so with the 89%.
+- With late space 30% dearer, booked three months ahead: 32% less avoidable cost than booking the most accurate simple model's forecast (90% range 24% to 39%), and 25% less than booking a plain average of the nine (16% to 32%).
+- Against the rival, the nine models weighted by cost, it was 6% cheaper at that price (2% to 11%).
+- Against the first version (Chronos-2 alone, 18 lanes from 2016), it was cheaper at all 54 mixes of price and months ahead, by 4% on average. At that one price the gap was 3% and could be chance (-1% to 6%). On the development months the gain was 11%. Quote the 4%.
+- Leading economic indicators help most: without them the development gain falls from 10.6% to 8.4%. Every other factor group adds 0.2 points or less on its own.
+- With late space at double the price, it was 5% cheaper than the plain average (1% to 8%).
+- Its middle forecast was 1% to 5% closer than that average. Most of the gain comes from knowing the range.
+- The 80% range held the actual figure 79% to 84% of the time.
+- After a miss: one booking in ten caused 30% of the cost. The next month missed the same way 49% of the time, against a usual 10%, fading over about six months. Monthly checks won back 22% of the cost of the worst tenth (11% to 33%) and 9% of all cost (4% to 14%).
+- Fresher data (`value_of_fresh_data` in `pipeline/model.py`): if last month's cargo were already known, avoidable cost one month ahead would fall by 15% (90% range 8% to 20%), and six months ahead by 7% (4% to 11%). Late space 30% dearer, same test months. It assumes tracking counts the same cargo as the official data.
+- Whole network, 36 test months, late space 30% dearer, price rise 0.3% a month, 10% lost on released space: changing every plan worth changing cut avoidable cost by 12% (10% to 14%). Checking 1% of plans by expected saving kept 88% of that (79% to 100%), against 58% for the biggest forecast changes, 7% for the biggest routes and 2% at random.
+- On October 2020 to September 2023 the same 1% kept 54% (46% to 62%), against 21% for the biggest forecast changes. Always say so with the 88%.
+- The hybrid made no real difference on single airport routes.
 - Call it a new combination of known ideas, not a first.
 
 ## Data caveats
@@ -60,7 +69,7 @@ Container tracking: the hidden total is drawn from the AI's range. Each day's sc
 - Cargo carried, not cargo that found no space.
 - Prices on the page are the reader's assumptions.
 - Some transit cargo remains, most visibly Mexico via Anchorage.
-- The backtest uses today's revised data and assumes the current publication delay.
+- The backtest uses today's revised cargo data and assumes the current publication delay.
 - Census code 9880 (low-value exports) is estimated from past ratios. Do not use it as evidence of a change.
 - OpenSky aircraft positions refused our server. The FAA and weather sites do not allow direct browser calls, so a scheduled job fetches them. Aircraft come from adsb.lol, which allows 500 requests a day; each update uses six.
 
@@ -76,11 +85,11 @@ python -m http.server -d site       # open http://localhost:8000
 python -m pytest -q
 ```
 
-Rerun the tests after changing anything in `pipeline/`. `test_no_peeking` and `test_ai_no_peeking` guard against using data that was not yet published.
+Rerun the tests after changing anything in `pipeline/`. `test_no_peeking`, `test_ai_no_peeking` and `test_hybrid_no_peeking` guard against using data that was not yet published.
 
 ## Status
 
-Done: data pipeline, SQL quality checks, AI model and rival, backtest, globe page, whole-network view and workflow, simulated container tracking, tests, and the update job in `.github/workflows/update.yml`.
+Done: data pipeline, SQL quality checks, hybrid forecast and rival, backtest, the view of what happens after a miss, globe page, whole-network view and workflow, simulated container tracking, tests, and the update job in `.github/workflows/update.yml`.
 Hosting: the page address is https://keerthana2k.github.io/Amazon-Supply-Chain-Project/. It went live on December 24, 2026. FAA, weather and adsb.lol accept requests from GitHub.
 Excel: `analysis/excel.py` builds `site/commit-clock.xlsx`. Rebuild it by hand when `data_through` changes, then recalculate it in LibreOffice or Excel and save, so that the values show everywhere.
 Next: the walkthrough. The one-page memo is written outside this repository.

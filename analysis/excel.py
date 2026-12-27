@@ -380,7 +380,7 @@ def build():
         cells(test, f"A{i}:G{i}", "0%"), cells(test, f"A{i}:A{i}", "0.0%" if s < .01 else "0%", align="left")
     e = 4 + len(R["shares"])
     test.cell(e + 2, 1, f"Changing every plan worth changing cut avoidable cost by {whole(R['cut'][0])} (90% range {whole(R['cut'][1])} to {whole(R['cut'][2])}).")
-    test.cell(e + 3, 1, "On the three years before that, which include the pandemic, checking 1% kept 57% (50% to 64%) and checking 5% kept 90%.")
+    test.cell(e + 3, 1, "On the three years before that, which include the pandemic, checking 1% kept 54% (46% to 62%) and checking 5% kept 91%.")
     test.cell(e + 4, 1, "Fixed results from the project's replay (pipeline/network.py): late space 30% dearer, price rise 0.3% a month, 10% lost on released space. They do not change with the yellow cells.")
     for k in (2, 3, 4):
         test.cell(e + k, 1).font = Font(name="Arial", size=10, color=INK if k < 4 else SOFT)

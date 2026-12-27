@@ -4,10 +4,11 @@ For each US export air lane, how much cargo space should you book, and should yo
 
 Most forecasting work stops at an accuracy score. Commit Clock goes one step further and asks what the forecast is for.
 
-1. **A range, not a number.** Chronos-2, an open AI forecasting model from Amazon, reads the history of all 18 lanes together and gives a full range for each month ahead.
+1. **A range, not a number.** Two models each draw a full range for every month ahead, and the forecast is their average. Chronos-2, an open AI model from Amazon, reads 48 countries together, back to 2004. A second model reads 56 factors, such as flights, prices and economic indicators, and corrects the first where it was wrong in the past.
 2. **Prices pick the point.** If late space costs 30% more, the cheapest plan covers demand about 23% of the time and buys the rest late. This is the newsvendor rule.
 3. **A clock decides when.** Booking later uses a better forecast, but early space gets dearer. The backtest measures how much a later forecast is worth.
 4. **A rival keeps it honest.** Nine simple models, weighted by the cost of their past bookings, book the same months. Both bookings are saved before the month happens and scored later.
+5. **A plan for being wrong.** The page prices a miss by when you notice it, says what to do in order, and shows how long misses lasted in the test.
 
 ## The whole network
 
@@ -35,16 +36,17 @@ This is an independent project. It is not affiliated with Amazon and uses no Ama
 
 | Feed | Used for | Refresh |
 | --- | --- | --- |
-| US DOT T-100 market and segment tables | Demand and aircraft capacity, 2016 onward | Checked daily, published monthly about ten weeks late |
+| US DOT T-100 market and segment tables | Demand and aircraft capacity, 2004 onward | Checked daily, published monthly about ten weeks late |
 | FAA airport status | Tonnes loading at airports with delays now | Every few hours in practice |
 | Aviation Weather Center forecasts | Tonnes exposed to bad weather in the next 24 hours | Every few hours in practice |
 | adsb.lol aircraft positions (ODbL 1.0) | Cargo aircraft on the globe | Every few hours in practice |
-| Exchange rates | Tested daily; used only if they improve the forecast by at least 1% | Daily |
+| FRED: fuel, dollar, freight and export prices, trade policy worry, leading indicators | Factors for the second model, saved once a month in `data/drivers.csv` | Monthly |
+| Exchange rates by country | Tested daily; used only if they improve the forecast by at least 1% | Daily |
 
 ## How it runs
 
 1. `pipeline/fetch_history.py` downloads the DOT files.
-2. `pipeline/run_model.py` loads them into DuckDB with the queries in `sql/`, runs the quality checks, the AI model (`pipeline/ai.py`), the backtest and the forecasts, and adds to the ledger. It then plans the whole network (`pipeline/network.py`). The first run downloads the AI model and can take ten minutes or more. Later runs reuse saved forecasts.
+2. `pipeline/run_model.py` loads them into DuckDB with the queries in `sql/`, runs the quality checks, the two models (`pipeline/ai.py` and `pipeline/hybrid.py`), the backtest, the study of misses (`pipeline/aftermath.py`) and the forecasts, and adds to the ledger. It then plans the whole network (`pipeline/network.py`). The first run downloads the AI model and can take half an hour. Later runs reuse saved forecasts.
 3. `pipeline/fetch_live.py` turns airport trouble into tonnes at risk on each lane.
 4. `pipeline/fetch_planes.py` finds large aircraft of all-cargo airlines.
 5. `site/` is a plain web page that reads the results and refreshes itself every five minutes.
@@ -61,22 +63,40 @@ python -m pytest -q
 
 ## What the backtest shows
 
-Test months are October 2023 to September 2026. The AI method was chosen on October 2020 to September 2023.
+Test months are October 2023 to September 2026. The method was chosen on October 2020 to September 2023, then scored once on the test months.
 
-- With late space 30% dearer, booked three months ahead: 30% less avoidable cost than booking the most accurate simple model's forecast (90% range 22% to 37%), and 23% less than booking a plain average of the nine (14% to 29%).
-- Against the rival, the nine models weighted by cost, it was 4% cheaper at that price. That gap could be chance (90% range -1% to 8%).
-- With late space at double the price, it was about level with the plain average.
-- Its single best guess was no more accurate than that average. The gain comes from knowing the range.
-- Fresher data helps. If last month's cargo were already known, as tracking could allow, avoidable cost one month ahead would fall by 15% (90% range 8% to 20%), and six months ahead by 6% (4% to 9%). This assumes tracking counts the same cargo as the official data.
-- The 80% range held the actual figure 77% to 80% of the time.
+- With late space 30% dearer, booked three months ahead: 32% less avoidable cost than booking the most accurate simple model's forecast (90% range 24% to 39%), and 25% less than booking a plain average of the nine (16% to 32%).
+- Against the rival, the nine models weighted by cost, it was 6% cheaper at that price (2% to 11%).
+- With late space at double the price, it was 5% cheaper than the plain average (1% to 8%).
+- Against the first version, which used Chronos-2 alone on 18 lanes from 2016, it was cheaper at all 54 mixes of price and months ahead, by 4% on average. At 30% dearer and three months ahead the gap was 3% and could be chance (-1% to 6%).
+- Its middle forecast was 1% to 5% closer than the plain average. Most of the gain comes from knowing the range.
+- Fresher data helps. If last month's cargo were already known, as tracking could allow, avoidable cost one month ahead would fall by 15% (90% range 8% to 20%), and six months ahead by 7% (4% to 11%). This assumes tracking counts the same cargo as the official data.
+- The 80% range held the actual figure 79% to 84% of the time.
+
+### How the forecast was chosen
+
+`python analysis/forecast_trials.py` repeats this on the practice months. It never sees the test months.
+
+- Reading 48 countries from 2004 cut the first version's cost by 7%. Adding the factor model and averaging cut it by about 11%. On the test months the total gain was 4%, which is the figure to quote.
+- The factor model alone did slightly better than the average on the practice months, but no better than the AI model in 2010 to 2015. The even split is the safer choice.
+- Leading economic indicators are the factor that helps most. Without them the gain on the practice months falls from 10.6% to 8.4%. No other group moved it by more than 0.2 points, so each of the others adds little on its own.
+- Fine-tuning Chronos-2 was tried with three recipes. None clearly beat leaving it alone. Learned weights, adjusting the range after recent misses, and customs export values did not help either.
+
+### What happens after a miss?
+
+- One booking in ten caused 30% of the avoidable cost, booked three months ahead with late space 30% dearer.
+- After a month outside the 80% range, the next month missed the same way 49% of the time, against a usual 10%. It took about six months to fade.
+- Checking plans every month won back 22% of the cost of the worst tenth of bookings (11% to 33%), and 9% of all cost (4% to 14%).
+- Several of the worst misses line up with an airline that had stopped appearing in the official data, such as Turkish Airlines in March 2026. Nobody has confirmed why.
 
 ### Does checking a few plans work?
 
 `pipeline/network.py` replays the same 36 test months, with about 3,300 open plans a month. Late space costs 30% more, the early price rises 0.3% a month, and released space loses 10% of its price. All three are assumptions.
 
-- Changing every plan worth changing cut avoidable cost by 13% (90% range 11% to 15%).
-- Checking only 1% of plans, picked by expected saving, kept 89% of that (81% to 97%). Picking the biggest forecast changes kept 59%, the biggest routes 9%, and random plans 2%.
-- On the three years before that, which include the pandemic, it was weaker: 1% of plans kept 57% (50% to 64%) and 5% kept 90%. The changes also saved less than expected there, about 115,000 tonnes against 189,000. `python analysis/network_earlier.py` repeats this.
+- Changing every plan worth changing cut avoidable cost by 12% (90% range 10% to 14%).
+- Checking only 1% of plans, picked by expected saving, kept 88% of that (79% to 100%). Picking the biggest forecast changes kept 58%, the biggest routes 7%, and random plans 2%.
+- On the three years before that, which include the pandemic, it was weaker: 1% of plans kept 54% (46% to 62%) and 5% kept 91%. The changes also saved less than expected there, about 101,000 tonnes against 194,000. `python analysis/network_earlier.py` repeats this.
+- The new forecast made no real difference on single airport routes. Their ranges are scaled to add up to the country forecast, so the two views agree.
 
 Reviewing only exceptions is common practice, and so is planning by cost. Ranking air cargo space plans by the expected saving of a change, then testing how little checking is enough, is a new combination as far as we could find.
 
@@ -90,7 +110,8 @@ Reviewing only exceptions is common practice, and so is planning by cost. Rankin
 - Late prices and the monthly price rise are assumptions the reader sets.
 - We cannot prove that Chronos-2 never saw similar data when Amazon trained it.
 - Aircraft over open ocean are often missing, because ground receivers cannot hear them.
-- The backtest uses revised data and assumes the current publication delay.
+- The world factors in `data/drivers.csv` are saved as they stood when each forecast could have been made. Leading indicators have saved versions only from July 2018, so older months use those versions.
+- The backtest uses revised cargo data and assumes the current publication delay.
 
 ## Hosting
 
@@ -98,7 +119,7 @@ Reviewing only exceptions is common practice, and so is planning by cost. Rankin
 
 ## Credits
 
-Earth and relief images: NASA, as packaged by three-globe (MIT). Country borders: Natural Earth, as packaged by world-atlas (ISC). Typeface: B612, drawn for aircraft cockpits (OFL 1.1). 3D library: three.js (MIT). Aircraft data: adsb.lol contributors (ODbL 1.0). Forecast model: Chronos-2 (Apache 2.0).
+Earth and relief images: NASA, as packaged by three-globe (MIT). Country borders: Natural Earth, as packaged by world-atlas (ISC). Typeface: B612, drawn for aircraft cockpits (OFL 1.1). 3D library: three.js (MIT). Aircraft data: adsb.lol contributors (ODbL 1.0). Forecast models: Chronos-2 (Apache 2.0) and LightGBM (MIT). World factors: FRED, Federal Reserve Bank of St. Louis, with series from the US Energy Information Administration, the Federal Reserve Board, the Bureau of Labor Statistics, the OECD, and Baker, Bloom and Davis (trade policy uncertainty).
 
 ## The same design on AWS
 

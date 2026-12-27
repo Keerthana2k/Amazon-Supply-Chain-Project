@@ -14,6 +14,7 @@ import pandas as pd
 
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / "pipeline"))
 import ai
+import hybrid
 import model as m
 import run_model
 
@@ -60,7 +61,7 @@ def main():
         if guess.sum() > 3000 and i >= n - 72:
             notes.append((months[i], NAMES.get(airlines[a], airlines[a]), round(guess.sum()), "filed again" if back else "not yet"))
 
-    brain = ai.quantile_cubes(Y, h, m.START, ai.load())[h]
+    brain = hybrid.quantile_cubes(hybrid.panel(db), codes, n - m.TEST - h, ai.load())[0]["hybrid"][h]
     cube9 = m.forecast_cube(Y, h)
     test = np.arange(n - m.TEST, n)
     book = m.booking(brain[test], ai.QUANTILES, PREMIUM)
@@ -80,7 +81,7 @@ def main():
     lanes = pd.DataFrame(dict(lane=[run_model.COUNTRY[c] for c in codes], cost=cost.sum(0) / y.sum(0), rival=other.sum(0) / y.sum(0),
                               cost_fixed=a.sum(0) / fixed.sum(0))).sort_values("cost", ascending=False)
     print(lanes.round(3).to_string(index=False))
-    print("Lanes where the AI cost less than the rival:", (lanes.cost < lanes.rival).sum(), "of", len(lanes))
+    print("Lanes where our forecast cost less than the rival:", (lanes.cost < lanes.rival).sum(), "of", len(lanes))
     order = np.dstack(np.unravel_index(np.argsort(-cost, axis=None)[:15], cost.shape))[0]
     print("Costliest lane months: month, lane, booked, carried, estimated missing, cost, share of all cost")
     for i, j in order:

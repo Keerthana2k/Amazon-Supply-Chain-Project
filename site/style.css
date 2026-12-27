@@ -63,3 +63,4 @@ summary{cursor:pointer;min-height:44px;padding-top:12px;font-weight:400}
 .sign{position:absolute;left:0;top:0;pointer-events:none;font-size:13px;line-height:18px;white-space:nowrap;padding:2px 8px;background:#05070cd9;border-radius:3px}.sign.plan{background:#ff5db8;color:#10151c;font-weight:700}.sign.safe{background:#4aa3ff;color:#10151c;font-weight:700}.sign[hidden]{display:none}
 @media(min-width:901px){.foot #sky{max-width:310px;background:#05070cb8;padding:6px 10px;border-radius:4px}}
 @media(max-width:900px){.zoom{top:auto;bottom:12px;right:12px;grid-auto-flow:column}}
+.todo{margin:0;padding-left:20px;display:grid;gap:10px;font-size:15px}.todo b{display:block}.todo li{color:var(--soft)}.todo b{color:var(--ink)}#missTable td:nth-child(2),#missTable th{text-align:left}#missTable th:nth-child(n+3):nth-child(-n+5){text-align:right}#missTable td:last-child{text-align:left;white-space:normal;min-width:220px}

@@ -44,7 +44,7 @@ function top() {
   const band = `M${e}` + lane.range.map((r, i) => `L${X(24 + i)} ${Y(at(r, .9))}`).join('') + lane.range.map((r, i) => `L${X(24 + i)} ${Y(at(r, .1))}`).reverse().join('') + 'Z';
   const mini = `<svg viewBox="0 0 346 68" aria-hidden="true"><path d="${band}" fill="var(--s1)" opacity=".3"/><path d="${line(h.map((v, i) => [X(i), Y(v)]))}" fill="none" stroke="var(--s1)" stroke-width="2"/><path d="${line([e, ...lane.range.map((r, i) => [X(24 + i), Y(at(r, .5))])])}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-dasharray="4 4"/><circle cx="${X(23 + M.lag + L)}" cy="${Y(booked(lane))}" r="5" fill="var(--ink)"/></svg>`;
   $('card').innerHTML = `<h3>${esc(lane.name)}</h3><div class="big">${num(booked(lane))} <small>tonnes to book ${k.now ? 'now' : 'in ' + mon(bookMonth(k.best.k))}</small></div>
-    <p class="soft">AI forecast ${num(at(q, .5))} tonnes, likely ${num(at(q, .1))} to ${num(at(q, .9))}.</p>${v?.active ? `<p class="warn">About ${num(v.active)} tonnes a day load at airports with delays now.</p>` : ''}${low(lane).map(a => `<p class="warn">Likely too low: ${esc(a.name)} carried ${pct(a.share[lane.code])} of this lane and is missing from the data since ${mon(add(a.last, 1))}.</p>`).join('')}${mini}<a href="#how">See how this forecast was made</a>`;
+    <p class="soft">Forecast ${num(at(q, .5))} tonnes, likely ${num(at(q, .1))} to ${num(at(q, .9))}.</p>${v?.active ? `<p class="warn">About ${num(v.active)} tonnes a day load at airports with delays now.</p>` : ''}${low(lane).map(a => `<p class="warn">Likely too low: ${esc(a.name)} carried ${pct(a.share[lane.code])} of this lane and is missing from the data since ${mon(add(a.last, 1))}.</p>`).join('')}${mini}<a href="#how">See how this forecast was made</a>`;
 }
 
 function earth() {
@@ -73,7 +73,7 @@ function fan() {
   const hi = Math.max(...h, ...l.range.map(q => at(q, .9)), book) * 1.06, y = v => H - 30 - v / hi * (H - 46), x = i => left + i / (all - 1) * (W - left - 14);
   const months = [...M.history_months, ...M.forecast_months], end = [x(n - 1), y(h[n - 1])];
   const area = (a, b) => `M${end}` + l.range.map((q, i) => `L${x(n + i)} ${y(at(q, b))}`).join('') + [...l.range].map((q, i) => [q, i]).reverse().map(([q, i]) => `L${x(n + i)} ${y(at(q, a))}`).join('') + 'Z';
-  $('fanText').textContent = `It reads ${num((+M.data_through.slice(0, 4) - +M.data_from.slice(0, 4)) * 12 + +M.data_through.slice(5) - +M.data_from.slice(5) + 1)} months of every lane, with no tuning on this data. For ${mon(target())} it puts an 80% chance on ${num(at(range(l), .1))} to ${num(at(range(l), .9))} tonnes.`;
+  $('fanText').textContent = `Both read ${num((+M.data_through.slice(0, 4) - +M.data_from.slice(0, 4)) * 12 + +M.data_through.slice(5) - +M.data_from.slice(5) + 1)} months of cargo. The first model is Chronos-2, an open AI model from Amazon. It reads 48 countries together. The second learned from past months where the AI's range was too high or too low, and corrects it using flights, prices and the economy. For ${mon(target())} the average of the two puts an 80% chance on ${num(at(range(l), .1))} to ${num(at(range(l), .9))} tonnes.`;
   svg.innerHTML = ticks(hi).map(t => `<line x1="${left}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${left - 8}" y="${y(t) + 4}" text-anchor="end">${num(t)}</text>`).join('')
     + months.map((m, i) => m.endsWith('-01') ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${m.slice(0, 4)}</text>` : '').join('')
     + `<path d="${area(.1, .9)}" fill="var(--s1)" opacity=".22"/><path d="${area(.25, .75)}" fill="var(--s1)" opacity=".34"/>
@@ -82,7 +82,7 @@ function fan() {
   svg.onpointermove = e => {
     const i = Math.max(0, Math.min(all - 1, Math.round((e.clientX - svg.getBoundingClientRect().left - left) / (W - left - 14) * (all - 1)))), j = i - n, c = $('cur');
     c.setAttribute('x1', x(i)); c.setAttribute('x2', x(i)); c.setAttribute('visibility', 'visible');
-    tip(mon(months[i]) + '\n' + (j < 0 ? num(h[i]) + ' tonnes carried' : `${num(at(l.range[j], .5))} tonnes, AI middle forecast\n80% range ${num(at(l.range[j], .1))} to ${num(at(l.range[j], .9))}`), e);
+    tip(mon(months[i]) + '\n' + (j < 0 ? num(h[i]) + ' tonnes carried' : `${num(at(l.range[j], .5))} tonnes, middle forecast\n80% range ${num(at(l.range[j], .1))} to ${num(at(l.range[j], .9))}`), e);
   };
   svg.onpointerleave = () => { tip(); $('cur')?.setAttribute('visibility', 'hidden'); };
 }
@@ -112,10 +112,50 @@ function when() {
 }
 
 function rivals() {
-  const {p, L} = S(), q = range(lane), rows = [['AI range', booked(lane), 1], ['Simple models', lane.rival[L - 1][p]], ['AI middle', at(q, .5)]], hi = Math.max(...rows.map(r => r[1])), d = rows[1][1] / rows[0][1] - 1;
+  const {p, L} = S(), q = range(lane), rows = [['Our booking', booked(lane), 1], ['Simple models', lane.rival[L - 1][p]], ['Middle', at(q, .5)]], hi = Math.max(...rows.map(r => r[1])), d = rows[1][1] / rows[0][1] - 1;
   $('rivalTitle').textContent = Math.abs(d) < .02 ? 'A rival method agrees' : `A rival method would book ${pct(Math.abs(d))} ${d > 0 ? 'more' : 'less'}`;
-  $('rivalText').textContent = `Nine simple models book the same month in competition with the AI. ${Math.abs(d) >= .06 ? 'A gap this wide is a reason for a planner to look before booking.' : 'Close agreement is a good sign, though not a guarantee.'}`;
+  $('rivalText').textContent = `Nine simple models book the same month in competition with ours. ${Math.abs(d) >= .06 ? 'A gap this wide is a reason for a planner to look before booking.' : 'Close agreement is a good sign, though not a guarantee.'}`;
   $('rival').innerHTML = rows.map(r => `<div class="${r[2] ? 'on' : ''}"><span>${r[0]}</span><i style="width:${r[1] / hi * 100}%"></i><em>${num(r[1])}</em></div>`).join('');
+}
+
+// Which groups of factors move the middle forecast of the chosen month, and by how much.
+function why() {
+  const v = lane.why[S().L - 1], rows = M.groups.map((g, i) => [g, v[i]]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])), svg = $('whyBars'), W = svg.clientWidth || 420, name = 178, most = Math.max(1, ...rows.map(r => Math.abs(r[1]))), mid = name + (W - name) / 2, half = (W - name) / 2 - 46, sum = v.reduce((a, b) => a + b, 0);
+  $('whyTitle').textContent = Math.abs(sum) < .3 ? `The factors barely move the ${mon(target())} forecast` : `Together, the factors move the ${mon(target())} forecast ${sum > 0 ? 'up' : 'down'} by about ${Math.abs(sum).toFixed(1)}%`;
+  $('whyText').textContent = `The AI model sees only past cargo. The second model compares today with ${num(+M.data_through.slice(0, 4) - 2007)} years of past months and nudges the forecast. For ${lane.name}, the strongest push is ${rows[0][0].toLowerCase()}, at ${rows[0][1] > 0 ? '+' : ''}${rows[0][1].toFixed(1)}%. These are patterns the model learned, not proof of cause. From July 2018 on, world factors use only figures that were public at the time.`;
+  svg.innerHTML = `<line x1="${mid}" x2="${mid}" y1="0" y2="${rows.length * 32}" stroke="var(--line)"/>` + rows.map(([g, x], i) => { const w = Math.abs(x) / most * half, y = i * 32 + 6; return `<text class="${i ? '' : 'k'}" x="0" y="${y + 14}">${esc(g)}</text><rect x="${x < 0 ? mid - w : mid}" y="${y}" width="${Math.max(1, w)}" height="18" fill="${x < 0 ? 'var(--s2)' : 'var(--s1)'}"/><text x="${x < 0 ? mid - w - 6 : mid + w + 6}" y="${y + 14}" text-anchor="${x < 0 ? 'end' : 'start'}">${x > 0 ? '+' : ''}${x.toFixed(1)}%</text>`; }).join('');
+}
+
+// What follows if the forecast is wrong: the cost by when it is noticed, what to do, and how long such misses lasted in the test.
+function wrong() {
+  const {p, g, L} = S(), A = M.aftermath, x = +$('off').value / 100, q = range(lane), middle = at(q, .5), D = middle * (1 + x), b = booked(lane), late = M.premiums[p], gap = D - b, month = mon(target()), names = Object.fromEntries(M.lanes.map(l => [l.code, l.name]));
+  if ($('found').options.length !== L) { const old = $('found').value; $('found').innerHTML = Array.from({length: L}, (_, k) => `<option value="${k}">${k ? `${k} month${k > 1 ? 's' : ''} before departure` : 'In the month itself'}</option>`).join(''); $('found').value = old !== '' && +old < L ? old : Math.min(1, L - 1); }
+  const k = +$('found').value, cost = n => gap > 0 ? gap * (n ? (1 + g) ** (L - n) - 1 : late - 1) : -gap * (n ? .1 : 1);
+  $('offOut').textContent = x ? `${pct(Math.abs(x))} ${x > 0 ? 'above' : 'below'} the forecast` : 'exactly as forecast';
+  $('wrongTitle').textContent = `If ${month} comes in ${x ? pct(Math.abs(x)) + (x > 0 ? ' higher' : ' lower') : 'as forecast'}, ${the(lane.name)} ${Math.abs(gap) < 1 ? 'has the right space' : `has ${num(Math.abs(gap))} tonnes too ${gap > 0 ? 'little' : 'much'} space`}`;
+  const Q = A.misses[L - 1], i = Q.findIndex(v => v >= x), below = i < 0 ? 1 : i === 0 ? 0 : (i - 1 + (x - Q[i - 1]) / (Q[i] - Q[i - 1])) / 20, odds = x > 0 ? 1 - below : below;
+  $('wrongText').textContent = `We booked ${num(b)} tonnes, and ${num(D)} would turn up. ${x ? `In the 36 test months, cargo landed at least this far ${x > 0 ? 'above' : 'below'} a forecast made ${L} month${L > 1 ? 's' : ''} ahead ${odds < .005 ? 'almost never' : `about ${pct(odds)} of the time`}, across all 18 lanes.` : 'We book below the middle forecast on purpose, because topping up late is cheaper than flying empty space at this price.'}`;
+  const bars = Array.from({length: L}, (_, n) => [n, cost(n)]).reverse(), hi = Math.max(...bars.map(r => r[1]), 1);
+  $('costTitle').textContent = `Noticed ${k ? `${k} month${k > 1 ? 's' : ''} early` : 'in the month itself'}, it costs ${num(cost(k))} tonnes of space`;
+  $('costText').textContent = gap > 0 ? `The missing space is bought ${k ? 'early, at close to the early price' : `late, ${pct(late - 1)} dearer`}.` : k ? 'The extra space is released, and 10% of its price is lost.' : 'It is too late to release anything, so the extra space flies empty.';
+  $('costBars').innerHTML = bars.map(([n, c]) => `<div class="${n === k ? 'on' : ''}"><span>${n ? `${n} month${n > 1 ? 's' : ''} before` : 'In the month'}</span><i style="width:${Math.max(1, c / hi * 100)}%"></i><em>${num(c)}</em></div>`).join('');
+  const quiet = low(lane), room = Object.values(lane.spare).reduce((a, v) => a + v, 0) * 30, planes = Math.abs(gap) / 100;
+  const todo = [['Check the data before the plan', quiet.length ? `${quiet.map(a => a.name).join(' and ')} still flies here but is missing from the official figures, so cargo may only look low.` : 'A silent airline looks exactly like lost cargo. The alarm below found none that matters on this lane.']];
+  if (gap > 0) todo.push([k ? `Buy ${num(gap)} tonnes now` : `Buy ${num(gap)} tonnes late, urgent cargo first`, `That is about ${planes < 1.5 ? 'one large freighter' : num(planes) + ' large freighters'} over the month, at about 100 tonnes each.`],
+    ['Look at other US airports', room > 1 ? `Freighters to ${the(lane.name)} flew with about ${num(room)} tonnes of empty space a month last year. It was not all for sale.` : 'Freighters on this lane had almost no empty space last year, so expect to route through another country.']);
+  else if (gap < 0) todo.push([k ? `Release ${num(-gap)} tonnes now` : `Fill what you can of ${num(-gap)} tonnes`, k ? 'Every month of delay risks keeping space that nobody needs.' : 'Move cargo from full lanes or bring orders forward. Unused space earns nothing.']);
+  if (x) todo.push(['Recheck the next months of this lane', `They were probably planned with the same mistake. After a miss, the next month missed the same way ${pct(A.after[0])} of the time.`]);
+  $('todo').innerHTML = todo.map(([a, c]) => `<li><b>${esc(a)}</b>${esc(c)}</li>`).join('');
+  $('lastTitle').textContent = 'A miss takes about six months to fade';
+  $('lastText').textContent = `Chance that the same lane misses the same way again. The usual chance is ${pct(A.usual)}, the dashed line. It stays high because these forecasts were made before the first miss could be seen: three months ahead, on data three months old.`;
+  const svg = $('last'), W = svg.clientWidth || 340, H = 190, top_ = Math.max(...A.after) * 1.15, y = v => H - 26 - v / top_ * (H - 48), w = W / 6;
+  svg.innerHTML = A.after.map((v, n) => `<rect x="${n * w + 5}" y="${y(v)}" width="${w - 10}" height="${H - 26 - y(v)}" fill="var(--s1)"/><text class="k" x="${n * w + w / 2}" y="${Math.min(y(v), y(A.usual) + (v < A.usual ? 0 : 99)) - 6}" text-anchor="middle">${pct(v)}</text><text x="${n * w + w / 2}" y="${H - 8}" text-anchor="middle">+${n + 1}</text>`).join('') + `<line x1="0" x2="${W}" y1="${y(A.usual)}" y2="${y(A.usual)}" stroke="var(--ink)" stroke-dasharray="4 4"/>`;
+  const B = A.won_back, say = v => `${pct(v[0])} (${pct(v[1])} to ${pct(v[2])})`;
+  $('backTitle').textContent = `Checking plans every month won back ${pct(B.worst[0])} of the cost of the worst ones`;
+  $('backText').textContent = `Each lane was booked six months ahead, then fixed as new data arrived. The worst tenth of bookings recovered ${say(B.worst)}, and all bookings ${say(B.all)}. Little came back in the first two months, because the official data had not yet shown the change. Faster data, such as a company's own scans, is what would shorten this.`;
+  $('backBars').innerHTML = A.by_check.map((v, n) => `<div class="${n === A.by_check.length - 1 ? 'on' : ''}"><span>${n ? `${n} check${n > 1 ? 's' : ''}` : 'Left alone'}</span><i style="width:${Math.max(1, v / Math.max(...A.by_check) * 100)}%"></i><em>${pct(v)}</em></div>`).join('');
+  $('missText').textContent = `One booking in ten caused ${pct(A.worst)} of all avoidable cost, booked three months ahead. Late space made up ${pct(1 - A.unused)} of the cost and unused space ${pct(A.unused)}. Several of the worst cases line up with an airline that had stopped appearing in the official data. Nobody has confirmed whether those reports are missing or the flying stopped.`;
+  $('missTable').innerHTML = '<tr><th>Lane</th><th>Month</th><th>80% range</th><th>Carried</th><th>Cost, tonnes</th><th>Missing from the data by then</th></tr>' + A.examples.map(e => `<tr><td>${esc(names[e.lane] || e.lane)}</td><td>${mon(e.month)}</td><td>${num(e.low)} to ${num(e.high)}</td><td>${num(e.actual)}</td><td>${num(e.cost)}</td><td>${e.missing.length ? e.missing.map(([a, v]) => `${esc(a)}, usually ${pct(v)} of this lane`).join('; ') : 'No airline that matters here'}</td></tr>`).join('');
 }
 
 function shock() {
@@ -150,22 +190,22 @@ function proof() {
   const hi = Math.max(...R.flatMap(r => K.map(k => r[k]))) * 1.06, y = v => H - 34 - v / hi * (H - 52), x = i => left + 14 + i / (R.length - 1) * (W - left - 40), cur = R.find(r => r.premium === M.premiums[S().p]), late = pct(cur.premium - 1);
   const say = (q, name) => q[1] > 0 ? `${pct(q[0])} less than ${name}` : q[2] < 0 ? `${pct(-q[0])} more than ${name}` : `about the same as ${name}`;
   $('proofTitle').textContent = cur.vs_accuracy[1] > 0 ? `Tested on 36 months, it wasted ${pct(cur.vs_accuracy[0])} less than trusting the most accurate model` : 'At this price it does not clearly beat the most accurate model';
-  $('proofText').textContent = `With late space ${late} dearer, booking the AI way also cost ${say(cur.vs_average, 'a plain average of the nine models')}, and ${say(cur.vs_pool, 'the nine models weighted by cost')}. Avoidable cost means space wasted plus the extra paid for late space. The AI's single best guess was no more accurate than that average. Its advantage comes from knowing the range.`;
+  $('proofText').textContent = `With late space ${late} dearer, booking this way also cost ${say(cur.vs_average, 'a plain average of the nine models')}, ${say(cur.vs_pool, 'the nine models weighted by cost')}, and ${say(cur.vs_before, 'the first version of this forecast')}. Avoidable cost means space wasted plus the extra paid for late space. The middle forecast was only 1% to 5% closer than that plain average. Most of the advantage comes from knowing the range. Averaged over every price and month ahead, it cost ${pct(M.backtest.reduce((a, r) => a + 1 - r.ai / r.before, 0) / M.backtest.length)} less than the first version.`;
   svg.innerHTML = ticks(hi).map(t => `<line x1="${left}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${left - 8}" y="${y(t) + 4}" text-anchor="end">${pct(t)}</text>`).join('')
     + R.map((r, i) => W < 620 && r !== cur && (i % 3 || Math.abs(i - R.indexOf(cur)) < 2) ? '' : `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" class="${r === cur ? 'k' : ''}">+${pct(r.premium - 1)}</text>`).join('')
     + `<line x1="${x(R.indexOf(cur))}" x2="${x(R.indexOf(cur))}" y1="14" y2="${H - 34}" stroke="var(--soft)" stroke-dasharray="3 4"/>`
     + K.map(k => `<path d="${line(R.map((r, i) => [x(i), y(r[k])]))}" fill="none" stroke="${COLORS[k]}" stroke-width="${k === 'ai' ? 3 : 2}"${k === 'accuracy' ? ' stroke-dasharray="6 4"' : ''}/><circle cx="${x(R.indexOf(cur))}" cy="${y(cur[k])}" r="5" fill="${COLORS[k]}" stroke="var(--bg)" stroke-width="2"/>`).join('')
     + `<text x="${left}" y="8">Avoidable cost, share of demand</text>`;
-  svg.onpointermove = e => { const r = R[Math.max(0, Math.min(R.length - 1, Math.round((e.clientX - svg.getBoundingClientRect().left - left - 14) / (W - left - 40) * (R.length - 1))))]; tip(`Late space +${pct(r.premium - 1)}\nAI range ${pct(r.ai, 1)}\nNine, weighted by cost ${pct(r.pool, 1)}\nAverage of nine ${pct(r.average, 1)}\nMost accurate ${pct(r.accuracy, 1)}`, e); };
+  svg.onpointermove = e => { const r = R[Math.max(0, Math.min(R.length - 1, Math.round((e.clientX - svg.getBoundingClientRect().left - left - 14) / (W - left - 40) * (R.length - 1))))]; tip(`Late space +${pct(r.premium - 1)}\nOur forecast ${pct(r.ai, 1)}\nNine, weighted by cost ${pct(r.pool, 1)}\nAverage of nine ${pct(r.average, 1)}\nMost accurate ${pct(r.accuracy, 1)}`, e); };
   svg.onpointerleave = () => tip();
-  const cell = q => `<td>${pct(q[0])} (${pct(q[1])} to ${pct(q[2])})</td>`;
-  $('proofTable').innerHTML = '<tr><th>Late price</th><th>AI range</th><th>Nine, by cost</th><th>Average</th><th>Most accurate</th><th>Saving vs nine by cost, 90% range</th><th>vs average</th><th>vs most accurate</th></tr>' + R.map(r => `<tr><td>+${pct(r.premium - 1)}</td>${['ai', 'pool', 'average', 'accuracy'].map(k => `<td>${pct(r[k], 1)}</td>`).join('')}${cell(r.vs_pool)}${cell(r.vs_average)}${cell(r.vs_accuracy)}</tr>`).join('');
+  const cell = q => `<td>${pct(q[0])} (${pct(q[1]).replace(/^-0%/, "0%")} to ${pct(q[2])})</td>`;
+  $('proofTable').innerHTML = '<tr><th>Late price</th><th>Our forecast</th><th>AI model alone</th><th>First version</th><th>Nine, by cost</th><th>Average</th><th>Most accurate</th><th>Saving against<br>first version</th><th>Against nine,<br>by cost</th><th>Against<br>average</th><th>Against most<br>accurate</th></tr>' + R.map(r => `<tr><td>+${pct(r.premium - 1)}</td>${['ai', 'alone', 'before', 'pool', 'average', 'accuracy'].map(k => `<td>${pct(r[k], 1)}</td>`).join('')}${cell(r.vs_before)}${cell(r.vs_pool)}${cell(r.vs_average)}${cell(r.vs_accuracy)}</tr>`).join('');
 }
 
 function board() {
   const L = S().L;
   $('boardTitle').textContent = `All ${M.lanes.length} destinations for ${mon(target())}`;
-  $('board').innerHTML = '<tr><th>Destination</th><th>Decision</th><th>Space to book, tonnes</th><th>AI middle forecast</th><th>80% range</th><th>Rival would book</th><th>Behind delays now, t a day</th></tr>' + M.lanes.map(l => {
+  $('board').innerHTML = '<tr><th>Destination</th><th>Decision</th><th>Space to book, tonnes</th><th>Middle forecast</th><th>80% range</th><th>Rival would book</th><th>Behind delays now, t a day</th></tr>' + M.lanes.map(l => {
     const k = clock(l), q = range(l), v = V?.lanes[l.code];
     return `<tr><td><button data-c="${esc(l.code)}">${esc(l.name)}</button></td><td>${k.now ? 'Book now' : 'Wait until ' + mon(bookMonth(k.best.k))}${low(l).length ? '<span class="warn">, likely too low</span>' : ''}</td><td>${num(booked(l))}</td><td>${num(at(q, .5))}</td><td>${num(at(q, .1))} to ${num(at(q, .9))}</td><td>${num(l.rival[L - 1][S().p])}</td><td>${v && V.feeds.faa.ok ? num(v.active) : 'No data'}</td></tr>`;
   }).join('');
@@ -185,14 +225,14 @@ function flow() {
   const g = M.ledger, s = M.signal, air = new Set(M.lanes.flatMap(l => Object.keys(l.gateways))).size, best = M.backtest.length;
   const steps = [[air + ' airports', 'Collect', `Government flight records, checked daily. Airport delays, weather${P ? ` and ${P.planes.length} cargo aircraft` : ''}, refreshed through the day.`],
     ['4 checks', 'Check', 'Missing months, negative weights, overloaded aircraft and half-finished months stop the run.'],
-    ['2 methods', 'Forecast', 'Chronos-2, Amazon\'s open AI model, competes with nine simple models.'],
-    [num(best) + ' tests', 'Referee', 'Both are replayed over 36 past months, at nine late prices and six booking distances.'],
+    ['2 models', 'Forecast', 'An open AI model from Amazon and a model that reads 56 factors are averaged. Nine simple models compete with them.'],
+    [num(best) + ' tests', 'Referee', 'Every method is replayed over 36 past months, at nine late prices and six booking distances.'],
     [M.lanes.length + ' lanes', 'Decide', 'Late price sets how much to book. The value of waiting sets when.'],
     [num(g.forecasts) + ' saved', 'Score', 'Each forecast is saved before its month and never edited. Official figures score it later.']];
   $('flow').innerHTML = steps.map(([a, b, c]) => `<li><span class="big">${esc(a)}</span><b>${b}</b>${esc(c)}</li>`).join('');
   $('ledgerTitle').textContent = g.scored ? `${g.scored} of ${g.forecasts} saved forecasts have been scored` : `${g.forecasts} forecasts are on record, waiting for results`;
-  $('ledgerText').textContent = `The first were saved on ${g.first}. Results arrive about ten weeks after each month ends. In the test, the AI's 80% range held the actual figure ${pct(M.coverage.reduce((a, b) => a + b) / M.coverage.length)} of the time.`;
-  $('signal').textContent = s ? `Every rebuild tests whether ${s.name.toLowerCase()} would improve the simple models' average. Its error is ${pct(s.error_without, 1)} without them and ${pct(s.error_with, 1)} with them, so they are ${s.used ? 'used' : 'left out'}. Live flights and weather show today's exposure and do not change the monthly forecast.` : 'Exchange rates were unavailable at the last rebuild, so they were not tested.';
+  $('ledgerText').textContent = `The first were saved on ${g.first}. Results arrive about ten weeks after each month ends. In the test, the 80% range held the actual figure ${pct(M.coverage.reduce((a, b) => a + b) / M.coverage.length)} of the time.`;
+  $('signal').textContent = s ? `Every rebuild tests whether ${s.name.toLowerCase()} for single countries would improve the simple models' average. Its error is ${pct(s.error_without, 1)} without them and ${pct(s.error_with, 1)} with them, so they are ${s.used ? 'used' : 'left out'}. Live flights and weather show today's exposure and do not change the monthly forecast.` : 'Exchange rates were unavailable at the last rebuild, so they were not tested.';
   const nm = Object.fromEntries(M.lanes.map(l => [l.code, l.name]));
   $('ledger').innerHTML = '<tr><th>Destination</th><th>Model</th><th>Month</th><th>Saved</th><th>Forecast</th><th>Range</th><th>Actual</th></tr>' + led.slice(-216).reverse().map(r => `<tr><td>${esc(nm[r.lane] || r.lane)}</td><td>${esc(r.model || 'Nine simple')}</td><td>${mon(r.target)}</td><td>${esc(r.made)}</td><td>${num(r.forecast)}</td><td>${num(r.low)} to ${num(r.high)}</td><td>${r.actual == null ? 'Not yet' : num(r.actual)}</td></tr>`).join('');
 }
@@ -202,9 +242,9 @@ function detail() {
   $('lane').value = $('lane2').value = lane.code;
   $('howTitle').textContent = `How the ${lane.name} booking was made`;
   $('howText').textContent = `${num(booked(lane))} tonnes for ${mon(target())}, ${k.now ? 'booked now' : 'booked in ' + mon(bookMonth(k.best.k))}.`;
-  fan(); risk(); when(); rivals();
+  fan(); risk(); when(); rivals(); why();
 }
-const all = () => { top(); detail(); proof(); board(); earth(); tracking.draw(); };
+const all = () => { top(); detail(); wrong(); proof(); board(); earth(); tracking.draw(); };
 function pick(code, scroll) {
   lane = M.lanes.find(l => l.code === code) || lane; focused = true; all();
   const from = Object.keys(lane.gateways)[0], a = M.places[from]?.at, b = M.places[lane.arrives]?.at;
@@ -236,6 +276,7 @@ if (M) {
   tracking = createTracking({M, lane: () => lane, lead: () => S().L, late: () => S().p, target, range, booked, globe: () => globe, num, pct, mon, esc, tip, ticks, line, the, onReopen: () => { closed = ''; earth(); }});
   all(); shock(); flow();
   for (const i of ['month', 'late', 'rise']) $(i).addEventListener('input', all);
+  for (const i of ['off', 'found']) $(i).addEventListener('input', wrong);
   $('lead2').addEventListener('input', proof); for (const i of ['lane', 'lane2']) $(i).addEventListener('input', e => pick(e.target.value));
   for (const i of ['airport', 'days']) $(i).addEventListener('input', () => shut($('airport').value));
   $('board').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) pick(b.dataset.c, true); });
@@ -257,7 +298,7 @@ if (M) {
   $('prices').onclick = () => { view('live'); smooth(); $('late').focus({preventScroll: true}); };
   $('x1').onclick = () => setSpeed(1); $('x60').onclick = () => setSpeed(60);
   view(network ? 'net' : 'live');
-  let w = innerWidth; const watch = new ResizeObserver(() => { if (innerWidth !== w) { w = innerWidth; fan(); risk(); proof(); tracking.draw(); network?.draw(); } }); watch.observe(document.body);
+  let w = innerWidth; const watch = new ResizeObserver(() => { if (innerWidth !== w) { w = innerWidth; fan(); risk(); why(); wrong(); proof(); tracking.draw(); network?.draw(); } }); watch.observe(document.body);
   setInterval(refresh, 3e5);
   try {
     const {createGlobe} = await import('./globe.js');

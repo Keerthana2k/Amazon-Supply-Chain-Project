@@ -123,6 +123,12 @@ def backtest(Y, cubes, ai, levels, test=TEST):
     return months, out, miss, inside
 
 
+def score(Y, ranges, levels, test=TEST):
+    """Regret of the bookings read from any set of ranges, in the shape backtest uses."""
+    t = np.arange(len(Y) - test, len(Y))
+    return np.array([[regret(booking(ranges[lead + LAG][t], levels, p), Y[t], p) for lead in LEADS] for p in PREMIUMS])
+
+
 def value_of_fresh_data(Y, ai, levels, delay=1, test=TEST):
     """Would the AI booking cost less if last month's cargo were already known, as a tracking system could allow?
 

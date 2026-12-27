@@ -10,12 +10,16 @@ import numpy as np
 import pandas as pd
 import requests
 
+import aftermath
 import ai
 import airlines
+import drivers
+import hybrid
 import model as m
 import network
 
 LANES = 18
+OLD_START = "2016-01-01"       # The first version of the forecast read 18 lanes from here. It is still scored, to show what changed.
 COUNTRY = dict(DE="Germany", KR="South Korea", JP="Japan", GB="United Kingdom", MX="Mexico", CA="Canada", CN="China",
                BR="Brazil", TW="Taiwan", CO="Colombia", FR="France", NL="Netherlands", HK="Hong Kong", BE="Belgium",
                TR="Türkiye", LU="Luxembourg", AE="United Arab Emirates", AU="Australia", IN="India", SG="Singapore",
@@ -35,7 +39,7 @@ def load(raw="work/raw"):
     db = duckdb.connect()
     for name in ("market", "segment"):
         db.execute(f"create table {name} as select * from read_csv('work/csv/{name}-*.csv', union_by_name = true)")
-    for name in ("lanes", "gateways", "spare", "arrivals", "silent"):
+    for name in ("lanes", "factors", "gateways", "spare", "arrivals", "silent"):
         db.execute(pathlib.Path(f"sql/{name}.sql").read_text())
     problems = db.execute(pathlib.Path("sql/quality.sql").read_text()).fetchall()
     if problems:
@@ -100,8 +104,17 @@ def main(data="site/data", pipeline=None):
     Y, months = wide["tonnes"][codes].values, wide["tonnes"].index
     cubes = {h: m.forecast_cube(Y, h) for h in range(1, m.LAG + max(m.LEADS) + 1)}
     n, levels = len(Y), ai.QUANTILES
-    brain = ai.quantile_cubes(Y, max(cubes), m.START, pipeline)
+    drivers.add(drivers.shift(months[-1].strftime("%Y-%m"), m.LAG))
+    first = n - m.TEST - m.LAG - network.FIRST - 1                         # The network replay looks this far back.
+    ours, latest = hybrid.quantile_cubes(hybrid.panel(db), codes, first, pipeline)
+    brain = ours["hybrid"]
     tested, scores, miss, inside = m.backtest(Y, cubes, brain, levels)
+    # The same bookings with parts of the method taken away.
+    old = ai.quantile_cubes(Y[-(n - months.get_loc(OLD_START)):], max(cubes), n - months.get_loc(OLD_START) - m.TEST - max(cubes), pipeline)
+    old = {h: np.concatenate([np.full((months.get_loc(OLD_START), *q.shape[1:]), np.nan), q]) for h, q in old.items()}
+    for name, cube in (("alone", ours["ai"]), ("factors", ours["factors"]), ("before", old)):
+        scores[name] = m.score(Y, cube, levels)
+    why = hybrid.reasons(latest, len(codes))
     volume = Y[tested]
     ahead = pd.date_range(months[-1], periods=max(cubes) + 1, freq="MS")[1:]
     text = lambda d: d.strftime("%Y-%m")
@@ -145,6 +158,7 @@ def main(data="site/data", pipeline=None):
             book=[[round(book[h, p][j]) for p in m.PREMIUMS] for h in leads],
             rival=[[round(rival[h, p][j]) for p in m.PREMIUMS] for h in leads],
             regret=[[round(curves[a][b, j], 5) for a in range(len(m.PREMIUMS))] for b in range(len(m.LEADS))],
+            why=[[round(float(v), 1) for v in row] for row in why[j]],
             miss=[round(miss[b, :, j].sum() / volume[:, j].sum(), 4) for b in range(len(m.LEADS))],
             gateways={r.airport: round(r.tonnes / 365, 2) for r in top.itertuples()},
             spare={r.airport: round(r.tonnes, 1) for r in spare[spare.lane == c].itertuples() if r.tonnes >= 1}))
@@ -156,11 +170,11 @@ def main(data="site/data", pipeline=None):
             row = dict(premium=p, lead=lead)
             for k, v in scores.items():
                 row[k] = round(v[a, b].sum() / total, 5)
-            for k in ("pool", "accuracy", "average"):
+            for k in ("pool", "accuracy", "average", "alone", "before"):
                 row[f"vs_{k}"] = [round(x, 4) for x in m.saving_range(scores["ai"][a, b], scores[k][a, b])]
             table.append(row)
     fresh = [dict(r, fresh=round(r["fresh"], 5), late=round(r["late"], 5), saving=[round(x, 4) for x in r["saving"]])
-             for r in m.value_of_fresh_data(Y, brain, levels)]
+             for r in m.value_of_fresh_data(Y, ours["ai"], levels)]     # The AI alone on both sides, so that only the age of the data differs.
     now = dt.datetime.now(dt.timezone.utc)
     known = airportsdata.load("IATA")
     used = {l["arrives"] for l in lanes} | {a for l in lanes for a in (*l["gateways"], *l["spare"])}
@@ -169,14 +183,14 @@ def main(data="site/data", pipeline=None):
     result = dict(
         built=now.isoformat(timespec="seconds"), data_through=text(months[-1]),
         history_months=[text(d) for d in months[-48:]], forecast_months=[text(d) for d in ahead],
-        data_from=text(months[0]), lag=m.LAG, leads=m.LEADS, premiums=m.PREMIUMS, levels=levels, names=m.NAMES,
+        data_from=text(months[0]), lag=m.LAG, leads=m.LEADS, premiums=m.PREMIUMS, levels=levels, names=m.NAMES, groups=list(hybrid.GROUPS),
         places=places, tested=[text(months[tested[0]]), text(months[tested[-1]])],
         coverage=[round(inside[b].mean(), 3) for b in range(len(m.LEADS))],
         error=[round(miss[b].sum() / total, 4) for b in range(len(m.LEADS))],
-        backtest=table, fresh=fresh, signal=gate, silent=silent_airlines(db, wide["tonnes"], codes), lanes=lanes)
+        backtest=table, fresh=fresh, aftermath=aftermath.study(db, Y, brain, codes, months, airlines.name), signal=gate, silent=silent_airlines(db, wide["tonnes"], codes), lanes=lanes)
     p = m.PREMIUMS.index(1.3)
     middle, low, high = levels.index(0.5), levels.index(0.1), levels.index(0.9)
-    entries = [dict(model="Chronos-2", made=now.date().isoformat(), data_through=result["data_through"], lane=l["code"],
+    entries = [dict(model=hybrid.NAME, made=now.date().isoformat(), data_through=result["data_through"], lane=l["code"],
                     target=text(ahead[h - 1]), lead=lead, forecast=l["range"][h - 1][middle],
                     low=l["range"][h - 1][low], high=l["range"][h - 1][high], book=l["book"][b][p], rival=l["rival"][b][p])
                for l in lanes for b, (lead, h) in enumerate(zip(m.LEADS, leads))]
@@ -186,7 +200,7 @@ def main(data="site/data", pipeline=None):
                             first=ledger[0]["made"])
     (data / "model.json").write_text(json.dumps(result, separators=(",", ":")))
     print("lanes", len(lanes), "through", result["data_through"], "signal", gate)
-    network.write(db, airlines.name, data, pipeline)
+    network.write(db, airlines.name, data, pipeline, lanes={c: {h: brain[h][:, j] for h in brain} for j, c in enumerate(codes)})
 
 
 if __name__ == "__main__":

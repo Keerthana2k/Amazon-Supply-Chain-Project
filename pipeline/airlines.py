@@ -13,7 +13,8 @@ CARGO = {
     "NAC": ("Northern Air Cargo", "NC")}
 CALLSIGN = {code: call for call, (_, code) in CARGO.items() if code}
 OTHERS = {"CZ": "China Southern", "OZ": "Asiana", "QR": "Qatar Airways", "AI": "Air India", "AD": "Azul",
-          "DHQ": "DHL Aero Expreso", "C8": "Cargolux Italia"}
+          "DHQ": "DHL Aero Expreso", "C8": "Cargolux Italia", "TK": "Turkish Airlines", "EK": "Emirates", "SQ": "Singapore Airlines",
+          "CI": "China Airlines", "AC": "Air Canada", "M7": "MasAir"}
 
 
 def name(code):

@@ -60,21 +60,36 @@
   <div class="real"><div><h3 id="curveTitle"></h3><p class="soft" id="curveText" style="margin-top:8px"></p></div><div class="bars wideName" id="curveKeep"></div></div>
   <svg id="curve" height="320" role="img" aria-label="Share of the saving kept against the share of plans checked, for four ways of picking plans"></svg>
   <div class="key"><span class="c1">Biggest expected saving</span><span class="c2">Biggest forecast change</span><span class="c3">Biggest routes</span><span class="c4">Picked at random</span></div>
-  <p class="small soft">It was weaker on the three years before that, which include the pandemic. Checking 1% of plans then kept 57% of the saving (50% to 64%), and checking 5% kept 90%. The changes saved about 115,000 tonnes, when 189,000 were expected. Picking by expected saving still beat the other ways of picking. The test assumes that late space costs 30% more, that the early price rises 0.3% a month, and that releasing space loses 10% of its price. The plans shown are what this system would hold today if it had run all along. They are not any company's bookings. A line slightly above 100% means that making every small change was not always right.</p>
+  <p class="small soft">It was weaker on the three years before that, which include the pandemic. Checking 1% of plans then kept 54% of the saving (46% to 62%), and checking 5% kept 91%. The changes saved about 101,000 tonnes, when 194,000 were expected. Picking by expected saving still beat the other ways of picking. The test assumes that late space costs 30% more, that the early price rises 0.3% a month, and that releasing space loses 10% of its price. The plans shown are what this system would hold today if it had run all along. They are not any company's bookings. A line slightly above 100% means that making every small change was not always right.</p>
 </div></div></section>
 
 <section class="band" id="how"><div class="in">
   <div class="top"><div><h2 id="howTitle"></h2><p class="soft" id="howText"></p></div><div class="pair"><label for="lane">Destination<select id="lane"></select></label><button class="act" id="prices">Change the prices</button></div></div>
   <div class="steps">
-    <article class="wide"><h3>The AI reads all 18 lanes together and draws a range</h3><p class="soft" id="fanText"></p><svg id="fan" height="320" role="img" aria-label="Monthly tonnes with the AI range"></svg>
-      <div class="key"><span class="c1">Carried, then AI middle forecast</span><span class="c1b">AI 50% and 80% ranges</span><span class="c0">Space to book</span></div></article>
+    <article class="wide"><h3>Two models draw a range, and the forecast is their average</h3><p class="soft" id="fanText"></p><svg id="fan" height="320" role="img" aria-label="Monthly tonnes with the AI range"></svg>
+      <div class="key"><span class="c1">Carried, then middle forecast</span><span class="c1b">50% and 80% ranges</span><span class="c0">Space to book</span></div></article>
     <article><h3 id="dotTitle"></h3><p class="soft" id="dotText"></p><svg id="dotsvg" height="270" role="img" aria-label="Chance of each demand level, with the booking point"></svg></article>
     <article><h3 id="clockTitle"></h3><p class="soft" id="clockText"></p><div class="bars" id="clock"></div></article>
     <article><h3 id="rivalTitle"></h3><p class="soft" id="rivalText"></p><div class="bars" id="rival"></div></article>
   </div>
+  <div class="real"><div><h3 id="whyTitle"></h3><p class="soft" id="whyText" style="margin-top:8px"></p></div><svg id="whyBars" height="300" role="img" aria-label="How far each group of factors moves this forecast up or down"></svg></div>
 </div></section>
 
-<section class="band deep" id="inside"><div class="in">
+<section class="band deep" id="wrong"><div class="in">
+  <div class="top"><div><h2 id="wrongTitle"></h2><p class="soft" id="wrongText"></p></div>
+    <div class="pair"><label for="off"><span>Cargo comes in <output id="offOut"></output></span><input id="off" type="range" min="-40" max="40" step="5" value="20"></label>
+      <label for="found">When you find out<select id="found"></select></label></div></div>
+  <div class="steps">
+    <article><h3 id="costTitle"></h3><p class="soft" id="costText"></p><div class="bars wideName" id="costBars"></div></article>
+    <article><h3>What to do, in order</h3><ol class="todo" id="todo"></ol></article>
+    <article><h3 id="lastTitle"></h3><p class="soft" id="lastText"></p><svg id="last" height="190" role="img" aria-label="Chance that the same lane misses the same way again, one to six months later"></svg></article>
+  </div>
+  <div class="real"><div><h3 id="backTitle"></h3><p class="soft" id="backText" style="margin-top:8px"></p></div><div class="bars wideName" id="backBars"></div></div>
+  <div><h3>The most expensive misses in the test</h3><p class="soft" id="missText" style="margin:8px 0 12px"></p><div class="scroll"><table id="missTable"></table></div></div>
+  <p class="small soft">Costs are in tonnes of early space, using the two prices you set above. Released space loses 10% of its price here, and fixing a plan is assumed to be possible in any month before departure. Past figures come from the 36 test months, with late space 30% dearer.</p>
+</div></section>
+
+<section class="band" id="inside"><div class="in">
   <div class="top"><div><span class="sim">Simulated parcel</span><h2 id="insideTitle"></h2><p class="soft" id="insideText"></p></div>
     <div class="row"><button class="act" id="run">Play every step</button><button class="act" id="other">Another parcel</button></div></div>
   <ol class="stages" id="stages2"></ol>
@@ -88,7 +103,7 @@
   <p class="small soft">The order of steps follows public descriptions of <a href="https://www.aboutamazon.com/news/operations/amazon-fulfillment-center-photo-tour">a fulfillment center</a>, <a href="https://www.aboutamazon.com/news/transportation/how-to-pack-a-prime-plane">loading a cargo plane</a>, <a href="https://www.tsa.gov/sites/default/files/15224_fctsh_its_cargo_v3_508c.pdf">US cargo screening</a> and <a href="https://www.ecfr.gov/current/title-15/part-30/section-30.4">export filing</a>. Container size and weight limits come from <a href="https://www.boeing.com/content/dam/boeing/v2/company/startupboeing/CargoPalletsContainers.pdf">Boeing</a>. Every time, weight, value and parcel is made up. The drawing is not a real building.</p>
 </div></section>
 
-<section class="band" id="scans"><div class="in">
+<section class="band deep" id="scans"><div class="in">
   <div class="top"><div><span class="sim">Simulated tracking</span><h2 id="learnTitle"></h2><p class="soft" id="learnText"></p></div>
   <div class="pair"><label for="day"><span>Scans up to <output id="dayOut"></output></span><input id="day" type="range" min="0" max="30" step="1" value="8"></label>
     <div class="row"><button class="act" id="play">Play the month</button><button class="act" id="again">Try another month</button></div></div></div>
@@ -103,37 +118,46 @@
   <p class="small soft">No container here is real. Companies keep parcel scans private, so the monthly total is drawn from the AI's range, and trucks, customs times, contents and missing scans are assumptions. Airports, routes and airport shares are real. A company would connect its own scans at this point.</p>
 </div></section>
 
-<section class="band deep" id="amazon"><div class="in">
+<section class="band" id="amazon"><div class="in">
   <div><h2>Amazon's own workflow is far bigger than this</h2><p class="soft" style="margin-top:10px">This page covers one decision: how much export space to book, and when. Amazon's published work shows the same ideas at a much larger scale. Its internal export tools are not public, so this compares only what it has written about.</p></div>
   <div class="scroll"><table class="words"><tr><th>Step</th><th>What Amazon has published</th><th>What this page does</th></tr>
-    <tr><td>Forecast demand</td><td>Its own AI models predict a range for each product and region. The <a href="https://www.aboutamazon.com/news/operations/amazon-ai-innovations-delivery-forecasting-robotics">newest one</a> also reads weather and holidays. An <a href="https://www.amazon.science/latest-news/the-history-of-amazons-forecasting-algorithm">earlier one</a> is called MQTransformer.</td><td>Chronos-2, an <a href="https://www.amazon.science/blog/introducing-chronos-2-from-univariate-to-universal-forecasting">open model from Amazon</a> with 120 million parameters. It predicts a range for each of 18 countries, and for every route in the whole network, by month.</td></tr>
+    <tr><td>Forecast demand</td><td>Its own AI models predict a range for each product and region. The <a href="https://www.aboutamazon.com/news/operations/amazon-ai-innovations-delivery-forecasting-robotics">newest one</a> also reads weather and holidays. An <a href="https://www.amazon.science/latest-news/the-history-of-amazons-forecasting-algorithm">earlier one</a> is called MQTransformer.</td><td>Chronos-2, an <a href="https://www.amazon.science/blog/introducing-chronos-2-from-univariate-to-universal-forecasting">open model from Amazon</a> with 120 million parameters, averaged with a second model that reads flights, fuel, prices, the calendar and economic indicators. It predicts a range for each of 18 countries, and for every route in the whole network, by month.</td></tr>
     <tr><td>Plan the network</td><td>Designs are <a href="https://www.amazon.science/blog/navigating-uncertainty-in-amazons-middle-mile-network">tested against hundreds of possible futures</a>, with truck times worked out to 15 minutes and millions of yes-or-no choices.</td><td>One booking for each route and month, about 4,000 in all. The range stands in for the possible futures. Only the plans worth changing go to a person.</td></tr>
     <tr><td>Plan flights</td><td>More than a dozen <a href="https://www.amazon.science/latest-news/how-amazons-middle-mile-team-helps-packages-make-the-journey-to-your-doorstep">models</a> cover flight schedules, package flows, maintenance and recovery from delays.</td><td>Airport delays and closures show which cargo is exposed, and where empty space flew before.</td></tr>
     <tr><td>Track and correct</td><td>Every item is scanned through the building. For some packages, <a href="https://www.amazon.com/gp/help/customer/display.html?nodeId=GU9B4LE26DKWVQTN">a map</a> shows the driver on delivery day.</td><td>Simulated scans narrow the month's forecast and the delivery date. Real scans would plug in here.</td></tr>
     <tr><td>Learn from results</td><td>Models are trained on the same measure they are judged by.</td><td>Methods are judged by the cost of the booking they lead to. Saved forecasts are scored when official figures arrive.</td></tr></table></div>
 </div></section>
 
-<section class="band" id="shock"><div class="in">
+<section class="band deep" id="shock"><div class="in">
   <div class="top"><div><h2 id="shockTitle"></h2><p class="soft" id="shockText"></p></div>
   <div class="pair"><label for="airport">Close an airport<select id="airport"></select></label><label for="days"><span>For <output id="daysOut"></output></span><input id="days" type="range" min="1" max="14" value="3"></label></div></div>
   <div class="hits" id="hits"></div>
   <p class="small soft">Empty space is what freighters from other US airports to the same country flew with, on average, over the last 12 months. It was not necessarily for sale, and moving cargo to another airport by road takes time.</p>
 </div></section>
 
-<section class="band deep" id="alarm"><div class="in">
+<section class="band" id="alarm"><div class="in">
   <div><h2 id="alarmTitle"></h2><p class="soft" id="alarmText" style="margin-top:10px"></p></div>
   <div class="scroll"><table id="alarmTable"></table></div>
   <p class="small soft">Usual cargo is the airline's monthly average over its last year of reports. A sighting is an aircraft below 12,000 feet within 40 km of a US airport. It shows that the airline still flies here, not that it carried export cargo. The Department of Transportation has not confirmed any missing report.</p>
 </div></section>
 
-<section class="band"><div class="in">
+<section class="band deep" id="proofs"><div class="in">
   <div class="top"><div><h2 id="proofTitle"></h2><p class="soft" id="proofText"></p></div><label for="lead2">Booked this far ahead<select id="lead2"></select></label></div>
   <svg id="proof" height="330" role="img" aria-label="Avoidable cost by late price for four methods"></svg>
-  <div class="key"><span class="c1">AI range, priced by risk</span><span class="c2">Nine simple models, weighted by cost</span><span class="c3">Average of the nine</span><span class="c4">Most accurate simple model</span></div>
+  <div class="key"><span class="c1">Our forecast, priced by risk</span><span class="c2">Nine simple models, weighted by cost</span><span class="c3">Average of the nine</span><span class="c4">Most accurate simple model</span></div>
   <details><summary>Show the numbers</summary><div class="scroll"><table id="proofTable"></table></div></details>
+  <details><summary>Show what was tried, and what was left out</summary><p class="soft" style="margin:6px 0 12px">Every idea was judged on October 2020 to September 2023, by the average cost of its bookings against the first version of this forecast. Lower is better. Only then was the winner scored on the 36 later months. A gain on the months used for choosing is always flattering: 11% there became 4% on the later months.</p><div class="scroll"><table class="words"><tr><th>Idea</th><th>Where it comes from</th><th>Cost against the first version</th><th>Used?</th></tr>
+    <tr><td>Read 48 countries together, back to 2004</td><td>The first version read 18 countries, back to 2016</td><td>7% lower</td><td>Yes</td></tr>
+    <tr><td>Add a second model that reads the factors, and average the two</td><td>Mixing expert models for <a href="https://arxiv.org/abs/2407.20192">air cargo</a>, and averaging tree models with <a href="https://arxiv.org/abs/2610.25170">large pretrained ones</a></td><td>11% lower</td><td>Yes</td></tr>
+    <tr><td>Take away one group of factors at a time</td><td>Our own check of what each factor adds</td><td>Without leading indicators, 8% lower instead of 11%. No other group mattered much on its own</td><td>All kept</td></tr>
+    <tr><td>Fine-tune Chronos-2 on this cargo</td><td><a href="https://arxiv.org/abs/2607.23146">A study of fine-tuning</a> such models</td><td>7%, 3% and 1% lower, from three recipes. None clearly beat leaving it alone</td><td>No</td></tr>
+    <tr><td>Learn the best mix from recent results</td><td>Weighting experts by their record</td><td>The same as an even split</td><td>No</td></tr>
+    <tr><td>Widen or narrow the range after recent misses</td><td><a href="https://arxiv.org/abs/2612.22554">Work on keeping ranges honest</a> when conditions drift</td><td>Slightly higher than without it</td><td>No</td></tr>
+    <tr><td>Fill the newest missing month from customs export values</td><td>Census publishes about five weeks earlier than the cargo data</td><td>Up to 1% higher. The signal is real but fades within three months</td><td>No</td></tr>
+    <tr><td>Make airport plans add up to the country forecast</td><td><a href="https://arxiv.org/abs/2507.22053">Combining levels of a supply chain</a></td><td>1% lower on airport routes, and no real change on the later months</td><td>Yes, so the numbers agree</td></tr></table></div></details>
 </div></section>
 
-<section class="band deep"><div class="in">
+<section class="band"><div class="in">
   <h2>How it runs, from raw data to a scored decision</h2>
   <ol class="flow" id="flow"></ol>
   <div class="two">
@@ -150,10 +174,10 @@
   </div>
 </div></section>
 
-<section class="band"><div class="in">
+<section class="band deep"><div class="in">
   <h2 id="boardTitle">All 18 destinations</h2>
   <div class="scroll"><table id="board"></table></div>
-  <p class="small soft">Sources: <a href="https://www.transtats.bts.gov/Tables.asp?QO_VQ=EEE">US DOT T-100</a>, <a href="https://nasstatus.faa.gov/">FAA airport status</a>, <a href="https://aviationweather.gov/">Aviation Weather Center</a>, <a href="https://www.adsb.lol/">adsb.lol aircraft positions (ODbL)</a>, <a href="https://frankfurter.dev/">Frankfurter exchange rates</a>. Forecast model: <a href="https://huggingface.co/amazon/chronos-2">Chronos-2</a>, open weights from Amazon. Earth images: NASA. An independent project, not affiliated with Amazon.</p>
+  <p class="small soft">Sources: <a href="https://www.transtats.bts.gov/Tables.asp?QO_VQ=EEE">US DOT T-100</a>, <a href="https://nasstatus.faa.gov/">FAA airport status</a>, <a href="https://aviationweather.gov/">Aviation Weather Center</a>, <a href="https://www.adsb.lol/">adsb.lol aircraft positions (ODbL)</a>, <a href="https://frankfurter.dev/">Frankfurter exchange rates</a>. Fuel, the dollar, price indexes, trade policy uncertainty and leading indicators: <a href="https://fred.stlouisfed.org/">FRED</a>, from the EIA, Federal Reserve, BLS, <a href="https://www.policyuncertainty.com/">Baker, Bloom and Davis</a>, and OECD. Forecast models: <a href="https://huggingface.co/amazon/chronos-2">Chronos-2</a>, open weights from Amazon, and <a href="https://github.com/microsoft/LightGBM">LightGBM</a>. Earth images: NASA. An independent project, not affiliated with Amazon.</p>
 </div></section>
 </main><div class="tip" id="tip" hidden></div>
 <script type="module" src="app.js"></script>

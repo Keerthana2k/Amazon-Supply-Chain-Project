@@ -17,7 +17,7 @@ import requests
 URL = "https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ={}&QO_fu146_anzr=Nv4%20Pn44vr45"
 COMMON = "FREIGHT MAIL UNIQUE_CARRIER ORIGIN ORIGIN_COUNTRY DEST DEST_COUNTRY YEAR MONTH CLASS".split()
 TABLES = {"market": ("FJD", COMMON), "segment": ("FJE", COMMON + ["PAYLOAD", "AIRCRAFT_CONFIG"])}
-FIRST_YEAR = 2016
+FIRST_YEAR = 2004
 
 
 def fetch_year(table, year, out, tries=4):

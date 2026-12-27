@@ -21,6 +21,7 @@ SMALLEST = 5                 # Tonnes a month, over the last year, for a route t
 LATE, RISE, FEE = 1.3, 0.003, 0.10       # Late price, monthly rise of the early price, and what is lost on released space.
 FIRST = max(m.LEADS)         # Every plan is made this many months ahead, then reviewed monthly.
 SHARES = (0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0)       # Shares of plans a team could check.
+START = "2016-01-01"         # Airport routes are read from here. Older history did not help them in the practice months.
 RULES = ("value", "change", "size", "random")
 CITY = {"CVG": "Cincinnati"}   # Known by the city it serves, not the town it stands in.
 LEVELS = np.array(ai.QUANTILES)
@@ -53,6 +54,22 @@ def forecasts(Y, country, origins, folder="work/network", pipeline=None):
         out[o] = np.full((Y.shape[1], *q.shape[1:]), np.nan, np.float32)
         out[o][pick] = q
     return out
+
+
+def add_up(cubes, country, lanes, before=0):
+    """Scale each airport's range so that the airports of a country add up to that country's own forecast.
+
+    lanes: {country: {months ahead: months x quantiles}}. before: rows of older history in lanes that cubes does not have.
+    """
+    middle = int(np.argmin(np.abs(LEVELS - 0.5)))
+    for o, q in cubes.items():
+        for c, ranges in lanes.items():
+            here = np.where((country == c) & np.isfinite(q[:, 0, 0]))[0]
+            for h in range(m.LAG + 1, q.shape[1] + 1):
+                whole, parts = ranges[h][o + before + h][middle], q[here, h - 1, middle].sum()
+                if np.isfinite(whole) and parts > 0:
+                    q[here, h - 1] *= np.clip(whole / parts, 0.5, 2)
+    return cubes
 
 
 def point(q, share):
@@ -147,7 +164,7 @@ def routes(db):
                       from market where ORIGIN_COUNTRY = 'US' and DEST_COUNTRY <> 'US' group by all having t > 0""").df()
     d["month"] = pd.to_datetime(d["month"])
     wide = d.pivot_table(index="month", columns=["country", "airport"], values="t", fill_value=0.0).asfreq("MS", fill_value=0.0)
-    wide = wide.sort_index(axis=1)
+    wide = wide.sort_index(axis=1).loc[START:]
     return wide.values, wide
 
 
@@ -167,10 +184,13 @@ def drift(plan, routes, names, history):
     return dict(rows=rows, detail=detail, extra=[[names[i][1], names[i][0]] for i in extra])
 
 
-def build(db, silent, pipeline=None):
+def build(db, silent, pipeline=None, lanes=None):
     Y, wide = routes(db)
     n, country = len(wide), wide.columns.get_level_values(0).values
     cubes = forecasts(Y, country, range(n - m.TEST - m.LAG - FIRST - 1, n), pipeline=pipeline)
+    if lanes:
+        rows = len(next(iter(lanes.values()))[1]) - 1                 # Months of history behind the country forecasts.
+        cubes = add_up(cubes, country, lanes, rows - n)
     cost, volume, seen, promised, plan = replay(Y, cubes)
     none, full = cost["value", 0.0], cost["value", 1.0]
     text = lambda k: (wide.index[-1] + pd.DateOffset(months=int(k))).strftime("%Y-%m")
@@ -209,8 +229,8 @@ def build(db, silent, pipeline=None):
                     kept={rule: [span(none - cost[rule, s], none - full) for s in SHARES] for rule in RULES}))
 
 
-def write(db, silent, data="site/data", pipeline=None):
-    plans, result = build(db, silent, pipeline)
+def write(db, silent, data="site/data", pipeline=None, lanes=None):
+    plans, result = build(db, silent, pipeline, lanes)
     (pathlib.Path(data) / "plans.json").write_text(json.dumps(plans, separators=(",", ":")))
     (pathlib.Path(data) / "network.json").write_text(json.dumps(result, separators=(",", ":")))
     print("network", len(result["routes"]), "routes,", result["plans"], "open plans, 1% keeps", result["replay"]["kept"]["value"][1])
