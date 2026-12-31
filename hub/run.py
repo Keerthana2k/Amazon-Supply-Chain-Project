@@ -24,6 +24,7 @@ HERE, ROOT = pathlib.Path(__file__).parent, pathlib.Path(__file__).parents[1]
 sys.path[:0] = [str(HERE), str(ROOT / "pipeline")]
 import fetch_live  # noqa: E402
 import fetch_planes  # noqa: E402
+import partners  # noqa: E402
 
 METAR, RATES = "https://aviationweather.gov/api/data/metar", "https://api.frankfurter.dev/v1/"
 FIRST, KEEP, MOST = 26, 7, 400      # Hours to read on the first run, days of live reports to keep, and the most rows one reply can hold.
@@ -193,6 +194,23 @@ def open_central(path):
     return db
 
 
+def abroad(db, now, get=requests.get):
+    """Cargo as counted by other countries. Eurostat publishes at most daily, so ask once a day."""
+    last = db.execute("select max(run_at) from loads where source = 'cargo counted abroad' and ok = 1").fetchone()[0]
+    if last and read(now) - read(last) < dt.timedelta(hours=20):
+        return
+    try:
+        (found, names), by = partners.fetch(get, fetch_live.AGENT), {}
+        db.executemany("insert or ignore into countries values (?,?)", names.items())
+        for country, month, tonnes in found:
+            by.setdefault(country, []).append((country, month, tonnes))
+        counts = [add_cargo(db, country, rows, now) for country, rows in by.items()]
+        done = (1, len(found), sum(c[0] for c in counts), sum(c[1] for c in counts), None)
+    except Exception as err:
+        done = (0, 0, 0, 0, type(err).__name__)
+    db.execute("insert or replace into loads values (?,?,?,?,?,?,?,?)", (now, "cargo counted abroad", "Europe", *done))
+
+
 def main(folder="work/hub", site="site", get=requests.get, now=None):
     folder, site, began = pathlib.Path(folder), pathlib.Path(site), time.time()
     (folder / "regions").mkdir(parents=True, exist_ok=True)
@@ -217,6 +235,8 @@ def main(folder="work/hub", site="site", get=requests.get, now=None):
         merge(db, part, now)
     world(db, now, get)
     official(db, site, now)
+    abroad(db, now, get)
+    partners.match(db)
     old = stamp(read(now) - dt.timedelta(days=KEEP))
     for table in ("weather", "aircraft"):
         db.execute(f"delete from {table} where event_at < ?", (old,))

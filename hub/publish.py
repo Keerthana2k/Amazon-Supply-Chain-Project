@@ -25,6 +25,8 @@ TABLES = {                          # Name: (what one row is, SQL). Power BI and
                  "select c.country, n.name, c.month, c.month || '-01' as month_start, c.tonnes as carried, null as forecast, null as low, null as high from cargo_now c join countries n using (country) where c.reporter = 'US' "
                  "union all select f.country, n.name, f.month, f.month || '-01', null, f.forecast, f.low, f.high from f join countries n using (country) order by 1, 3"),
     "accuracy": ("One tested forecast", "select a.country, n.name, a.month, a.month || '-01' as month_start, a.months_ahead, a.forecast, a.low, a.high, a.actual, abs(a.actual - a.forecast) as miss, a.inside_range from accuracy a join countries n using (country) order by a.country, a.month, a.months_ahead"),
+    "both_ends": ("One country in one month, counted at both ends", "select b.country, n.name, b.month, b.month || '-01' as month_start, b.us, b.abroad, round(b.expected, 1) as expected, b.missing from both_ends b join countries n using (country) order by b.country, b.month"),
+    "reporters": ("One statistics office", "select * from reporters order by newest desc, name"),
     "loads": ("One source in one update", "select * from loads where julianday(run_at) > (select julianday(now) - 14 from clock) order by run_at desc, source, region"),
 }
 SHOWN = 48                          # Hours of live reports in the public copy, to keep it small.
@@ -46,16 +48,20 @@ def page(db):
     slow = [dict(zip(("airport", "city", "country", "reports", "late", "average"), r)) for r in db.execute(
         "select airport, city, coalesce(n.name, a.country), count(*), sum(late), round(avg(max(minutes_late, 0)), 1) from arrivals a left join countries n using (country), clock "
         "where julianday(event_at) > julianday(now) - 1 group by airport having sum(late) > 0 order by sum(late) desc, 6 desc limit 8")]
-    last = [dict(zip(("run_at", "source", "region", "ok", "read", "new", "corrected", "error"), r)) for r in db.execute("select * from loads where run_at = (select now from clock) order by source, region")]
+    last = [dict(zip(("run_at", "source", "region", "ok", "read", "new", "corrected", "error"), r)) for r in db.execute("select * from (select *, row_number() over (partition by source, region order by run_at desc) as n from loads) where n = 1 order by source, region")]
     missed = [dict(zip(("run_at", "source", "region"), r)) for r in db.execute("select run_at, source, region from loads where ok = 0 order by run_at desc limit 5")]
     history = {}
     for kpi, run_at, value in db.execute("select kpi, run_at, value from kpi_history order by run_at"):
         history.setdefault(kpi, []).append([run_at, value])
     totals = dict(zip(("reports", "aircraft", "cargo", "revised", "updates", "models"), db.execute(
         "select (select count(*) from weather), (select count(*) from aircraft), (select count(*) from cargo), (select count(*) from cargo where version > 1), (select count(distinct run_at) from loads), (select count(*) from model_runs)").fetchone()))
+    pairs = {}
+    for country, name, month, _, us, seen, expected, missing in rows(db, TABLES["both_ends"][1])[1]:
+        pairs.setdefault(country, dict(name=name, months=[]))["months"].append([month, round(us), round(seen), None if expected is None else round(expected), round(missing)])
+    pairs = {c: p for c, p in pairs.items() if sum(m[1] + m[2] for m in p["months"][-12:]) > 6000}      # Leave out the very small ones.
     model = dict(zip(("built", "data_through"), db.execute("select built, data_through from model_runs order by built desc limit 1").fetchone()))
     return dict(now=now, kpis=pack("kpis"), regions=pack("regions"), airports=airports, events=[[slot[a], int(m), late if late is None else round(late), v] for a, m, late, v in events],
-                slow=slow, loads=last, missed=missed, history={k: v[-60:] for k, v in history.items()}, totals=totals, model=model)
+                slow=slow, loads=last, missed=missed, history={k: v[-60:] for k, v in history.items()}, totals=totals, model=model, both_ends=pairs, reporters=pack("reporters"))
 
 
 def public_copy(db, path):

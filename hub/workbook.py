@@ -24,7 +24,7 @@ def build(tables, now, out):
              "count": f(num_format="#,##0", bold=True, font_size=14, align="right"), "tonnes a day": f(num_format="#,##0", bold=True, font_size=14, align="right")}
     number, share, name = f(num_format="#,##0"), f(num_format="0.0%"), f(bold=True, valign="vcenter")
     board = book.add_worksheet("Dashboard")
-    sheets = {t: book.add_worksheet(t) for t in tables if t not in ("loads", "timeline")} | {"loads": book.add_worksheet("loads")}
+    sheets = {t: book.add_worksheet(t) for t in tables if t not in ("loads", "timeline", "reporters")} | {"loads": book.add_worksheet("loads")}
     for t, s in sheets.items():
         cols, body = tables[t]
         s.write_row(0, 0, cols, head)
@@ -68,7 +68,7 @@ def build(tables, now, out):
     lists = book.add_worksheet("lists"); lists.write_column(0, 0, names); lists.hide()
     board.data_validation(top, 0, top, 0, {"validate": "list", "source": f"=lists!$A$1:$A${len(names)}"})
     for j, text in enumerate(["Month", "Carried", "Forecast", "Low", "High"]):
-        board.write(top + 1, j, text, right if 0 < j < 4 else head)
+        board.write(top + 1, j, text, right if 0 < j < 4 else f(bold=True, bottom=1, indent=2) if j else head)
     past = sorted({r[2] for r in cargo[1]})[-24:]
     months, start = past + sorted({r[2] for r in ahead[1]}), top + 2
     have, want = {r[2]: r[4] for r in cargo[1] if r[1] == pick}, {r[2]: r for r in ahead[1] if r[1] == pick}
@@ -79,7 +79,7 @@ def build(tables, now, out):
             board.write_formula(row, 1, f"=SUMIFS(cargo!E:E,cargo!B:B,$A${top + 1},cargo!C:C,A{row + 1})", number, have.get(m, 0))
         else:
             for j, col in ((2, "F"), (3, "G"), (4, "H")):
-                board.write_formula(row, j, f"=SUMIFS(forecasts!{col}:{col},forecasts!B:B,$A${top + 1},forecasts!C:C,A{row + 1})", f(num_format="#,##0", align="left" if j == 4 else "right"), want[m][j + 3] if m in want else 0)
+                board.write_formula(row, j, f"=SUMIFS(forecasts!{col}:{col},forecasts!B:B,$A${top + 1},forecasts!C:C,A{row + 1})", f(num_format="#,##0", **({"align": "left", "indent": 2} if j == 4 else {"align": "right"})), want[m][j + 3] if m in want else 0)
     end = start + len(months) - 1
     chart = book.add_chart({"type": "line"})
     for j, color, label in ((1, INK, "Carried"), (2, BLUE, "Forecast"), (3, "#7aa7dd", "Low"), (4, "#7aa7dd", "High")):

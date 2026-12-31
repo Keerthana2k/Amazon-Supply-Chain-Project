@@ -14,4 +14,5 @@ ref table countries
 ref table regions
 ref table airports
 ref table timeline
+ref table both_ends
 ref table accuracy

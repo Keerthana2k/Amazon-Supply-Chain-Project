@@ -10,6 +10,7 @@ import pytest
 
 ROOT = pathlib.Path(__file__).parents[1]
 sys.path[:0] = [str(ROOT / "hub"), str(ROOT / "pipeline")]
+import partners
 import powerbi
 import publish
 import run
@@ -101,6 +102,21 @@ def test_a_revised_cargo_figure_is_a_new_version_and_the_old_one_stays(db):
     assert run.add_cargo(db, "US", [("DE", "2026-09", 120.0), ("DE", "2026-10", 90.0)], NOW) == (1, 1)
     assert db.execute("select tonnes, version from cargo_now order by month").fetchall() == [(120.0, 2), (90.0, 1)]
     assert db.execute("select count(*) from cargo").fetchone()[0] == 3
+
+
+def test_a_missing_airline_shows_as_a_gap_and_a_steady_difference_does_not():
+    months = [f"2025-{m:02}" for m in range(1, 13)]
+    abroad = {m: 1300.0 for m in months}                       # The other side always counts 30% more.
+    us = {m: 1000.0 for m in months} | {"2025-11": 100.0, "2025-12": 90.0}
+    rows = {m: missing for m, _, _, _, missing in partners.compare(us, abroad)}
+    assert rows["2025-11"] == 900 and rows["2025-12"] == 910   # The first gap does not become the new normal.
+    assert not any(v for m, v in rows.items() if m < "2025-11")
+
+
+def test_eurostat_answers_are_read_by_country_and_month():
+    data = dict(id=["freq", "geo", "time", "schedule"], size=[1, 3, 2, 1], value={"0": 5, "3": 7, "4": 9},
+                dimension=dict(geo=dict(category=dict(index={"EL": 0, "DE": 1, "EU28": 2}, label={"EL": "Greece", "DE": "Germany", "EU28": "EU"})), time=dict(category=dict(index={"2026-01": 0, "2026-02": 1}))))
+    assert partners.fetch(lambda *_, **__: Reply(data)) == ([("GR", "2026-01", 5.0), ("DE", "2026-02", 7.0)], {"GR": "Greece", "DE": "Germany"})
 
 
 def test_a_damaged_database_is_set_aside(tmp_path):

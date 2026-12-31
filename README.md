@@ -54,6 +54,21 @@ What the tests found:
 
 Limits: actions, prices and uploaded files stay in one browser, and a team shares them by sending a saved log. There is no login and no shared database.
 
+## The control tower and the central database
+
+`site/tower.html` shows live reports from 190 airports in 82 countries on their way into one database, in 3D, with key figures, the slowest reporters and a box for your own SQL.
+
+`python hub/run.py` does the work in under a minute:
+
+1. Seven world regions collect at the same time, each into its own small SQLite file. If one fails, the others carry on, and the next run fetches what was missed.
+2. `hub/sql/merge.sql` joins the parts. A late report is filed under the time it describes. A correction replaces the first report. Repeats change nothing.
+3. Official cargo, plans and forecasts are added. A revised figure is kept as a new version. 33 European countries add what they counted arriving from the US, and `hub/partners.py` compares both ends.
+4. `hub/publish.py` writes the page's data, one CSV for each table, a copy of the database, and two Excel workbooks. One of them fetches new figures each time it opens in Excel for Windows.
+
+The database is kept on the branch `live-data`, always as a single commit. To keep it fresh during a demo, start the workflow "Live session".
+
+**Power BI:** open `powerbi/CommitClock.pbip` in Power BI Desktop and press Refresh. The tables come from the `live-data` branch.
+
 ## The page
 
 The page shows this on a live 3D globe with real cargo aircraft, airport delays and sunlight. Those show today's exposure. They do not change the monthly forecast.

@@ -21,6 +21,7 @@ TABLES = {
     "regions": dict(region=T, airports=I, reporting=I, tonnes_day=N, tonnes_exposed=N, complete_to=S, reports=I, late_share=N, average_minutes=N, corrected=I),
     "airports": dict(code=T, city=T, country=T, country_name=T, region=T, lat=N, lon=N, tonnes_day=N, status=T, risk=T, delay=T, event_at=S, arrived_at=S, age_minutes=N),
     "timeline": dict(country=T, name=T, month=T, month_start=D, carried=N, forecast=N, low=N, high=N),
+    "both_ends": dict(country=T, name=T, month=T, month_start=D, us=N, abroad=N, expected=N, missing=N),
     "accuracy": dict(country=T, name=T, month=T, month_start=D, months_ahead=I, forecast=N, low=N, high=N, actual=N, miss=N, inside_range=I)}
 MEASURES = {                        # Table: {name: (DAX, format)}
     "kpis": {
@@ -36,7 +37,7 @@ MEASURES = {                        # Table: {name: (DAX, format)}
         "Error in selection": ("DIVIDE(SUM(accuracy[miss]), SUM(accuracy[actual]))", "0.0%"),
         "Range hit rate": ("AVERAGE(accuracy[inside_range])", "0.0%")}}
 HIDDEN = {"country"}
-LINKS = [("timeline", "country"), ("accuracy", "country"), ("airports", "country")]
+LINKS = [("timeline", "country"), ("accuracy", "country"), ("airports", "country"), ("both_ends", "country")]
 same = lambda *text: str(uuid.uuid5(uuid.NAMESPACE_URL, "commit-clock/" + "/".join(text)))      # The same id every time, so that rebuilding changes nothing.
 short = lambda *text: same(*text).replace("-", "")[:20]
 
@@ -50,7 +51,7 @@ def table(name, columns):
         lines += [f"\tcolumn {c}", f"\t\tdataType: {'dateTime' if kind == S else kind}"]
         lines += ["\t\tisHidden"] if c in HIDDEN and name != "countries" else []
         lines += {D: ["\t\tformatString: mmm yyyy"], S: ["\t\tformatString: General Date"]}.get(kind, [])
-        lines += [f"\t\tlineageTag: {same(name, 'column', c)}", "\t\tsummarizeBy: " + ("sum" if c in ("tonnes_day", "tonnes_exposed", "carried", "forecast", "low", "high") else "none"), f"\t\tsourceColumn: {c}", ""]
+        lines += [f"\t\tlineageTag: {same(name, 'column', c)}", "\t\tsummarizeBy: " + ("sum" if c in ("tonnes_day", "tonnes_exposed", "carried", "forecast", "low", "high", "us", "abroad", "missing") else "none"), f"\t\tsourceColumn: {c}", ""]
     types = ", ".join('{"%s", %s}' % (c, kinds[k]) for c, k in columns.items())
     lines += [f"\tpartition {name} = m", "\t\tmode: import", "\t\tsource =", "\t\t\t\tlet",
               f'\t\t\t\t    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "{name}.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),',
@@ -118,6 +119,12 @@ def pages():
                        (field("timeline.month_start"), "Ascending")),
                 visual(two, "error", "clusteredColumnChart", (300, 508, 640, 196), {"Category": [field("accuracy.months_ahead")], "Y": [field("accuracy.[Error in selection]")]}, "Average error by months ahead", dataPoint=blue),
                 visual(two, "hit", "card", (956, 508, 300, 196), {"Values": [field("accuracy.[Range hit rate]")]}, "Months inside the range")]
+    four = "Both ends"
+    yield four, [heading(four, "Do both ends of the route count the same cargo?", "US figures against what European countries say arrived from the US. A sudden gap points to an airline missing from the US data."),
+                 visual(four, "pick", "slicer", (24, 96, 260, 608), {"Values": [field("both_ends.name")]}, "Country"),
+                 visual(four, "line", "lineChart", (300, 96, 956, 340), {"Category": [field("both_ends.month_start")], "Y": [field("both_ends.us", "sum"), field("both_ends.abroad", "sum")]}, "Tonnes a month, counted in the US and abroad",
+                        (field("both_ends.month_start"), "Ascending")),
+                 visual(four, "gap", "clusteredColumnChart", (300, 448, 956, 256), {"Category": [field("both_ends.month")], "Y": [field("both_ends.missing", "sum")]}, "Tonnes missing from the US data", dataPoint=blue)]
     three = "Data arrival"
     yield three, [heading(three, "Is every part of the world reporting?", "Complete to: the time by which 95% of the region's cargo has reported. Late: more than 15 minutes after the event."),
                   visual(three, "regions", "tableEx", (24, 96, 760, 290), {"Values": [field("regions." + c) for c in ("region", "airports", "reporting", "complete_to", "late_share", "average_minutes", "corrected")]}, "World regions"),

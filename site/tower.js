@@ -51,7 +51,7 @@ function tables() {
   const T = L.totals;
   $('flow').innerHTML = [[num(T.reports), 'Collect', 'Airport reports from the last seven days, from seven regions that work at the same time.'], [num(T.cargo), 'Unite', 'Monthly cargo figures in one table. A revised figure is kept as a new version, so the old one can still be checked.'],
     [month(L.model.data_through), 'Forecast', `The newest month of cargo the forecast has learned from. It trains again when a new month or a revision arrives.`], ['3,352', 'Decide', 'Plans checked against the forecast. The desk lists the few that need a person.'], [num(T.updates), 'Publish', 'Updates so far. Each one writes this page, the workbook and the Power BI tables.']]
-    .map(([a, b, c]) => `<li><span class="big">${a}</span><b>${b}</b>${c}</li>`).join('').replace('3,352', num(+(L.kpis.find(k => k.kpi === 'plans_outside').note.match(/\d+/) || [0])[0]));
+    .map(([a, b, c]) => `<li><span class="big">${a}</span><b>${b}</b>${c}</li>`).join('').replace('3,352', (L.kpis.find(k => k.kpi === 'plans_outside').note.match(/[\d,]+/) || ['0'])[0]);
   const at = 'data/hub/';
   $('gets').innerHTML = [['Excel, live copy', `<a href="${at}commit-clock-live.xlsx" download>Download the workbook</a>`, 'A dashboard, a country picker with its chart, and every table. It holds the figures of the last update.'],
     ['Excel that refreshes itself', `<a href="${at}commit-clock-live-refresh.xlsx" download>Download the refreshing copy</a>`, 'Fetches the key figures, regions and countries again each time it opens. It needs Excel for Windows, and you must press Enable Content.'],
@@ -60,12 +60,33 @@ function tables() {
     .map(([a, b, c]) => `<article><h3>${a}</h3><p>${c}</p><div>${b}</div></article>`).join('');
 }
 
+// Both ends: what the US counted leaving, against what the other country counted arriving.
+function ends(code) {
+  const P = L.both_ends, all = Object.entries(P); if (!all.length) { $('ends').closest('section').hidden = true; return; }
+  const gone = all.map(([c, p]) => [c, p, p.months.filter(m => m[4] > 0)]).filter(x => x[2].length).sort((a, b) => b[2].reduce((s, m) => s + m[4], 0) - a[2].reduce((s, m) => s + m[4], 0));
+  if (!code) { $('end').innerHTML = all.sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([c, p]) => `<option value="${c}">${esc(p.name)}</option>`).join(''); code = gone[0]?.[0] || all[0][0]; }
+  $('end').value = code; const p = P[code], S = p.months, lost = S.filter(m => m[4] > 0), newest = lost.at(-1);
+  $('endsTitle').textContent = newest ? `${p.name} counted ${num(newest[2])} tonnes arriving. The US counted ${num(newest[1])} leaving` : `${p.name} and the US count nearly the same cargo`;
+  $('endsText').textContent = newest ? `That was in ${month(newest[0])}. Both sides count the same flights, so about ${num(newest[4])} tonnes are probably missing from the US data. A forecast that reads only the US figures would see a fall that never happened.` : 'The two sides never match exactly, because they count transit and road cargo in different ways. Here the difference is steady, so nothing looks missing.';
+  const svg = $('ends'), W = svg.clientWidth || 900, H = 300, l = 56, r = W < 620 ? 12 : 170, b = 28, top = 12, most = Math.max(...S.flatMap(m => [m[1], m[2]])) * 1.08, x = i => l + (W - l - r) * (i + .5) / S.length, y = v => top + (H - top - b) * (1 - v / most), w = (W - l - r) / S.length;
+  const step = [1, 2, 2.5, 5, 10].map(k => k * 10 ** Math.floor(Math.log10(most / 5))).find(k => most / k <= 6), ticks = Array.from({length: Math.floor(most / step) + 1}, (_, i) => i * step), path = k => S.map((m, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(m[k]).toFixed(1)}`).join('');
+  svg.innerHTML = ticks.map(v => `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" stroke="#d5d8da"/><text x="${l - 8}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`).join('') + S.map((m, i) => (m[4] > 0 ? `<rect x="${x(i) - w / 2}" y="${y(m[3])}" width="${w}" height="${y(m[1]) - y(m[3])}" fill="#f7cfe5"/>` : '') + (/-(01|07)$/.test(m[0]) ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${month(m[0])}</text>` : '')).join('')
+    + `<path d="${path(2)}" fill="none" stroke="#0b57b8" stroke-width="2.5"/><path d="${path(1)}" fill="none" stroke="#10151c" stroke-width="2.5"/>` + (r > 100 ? `<text class="k" x="${W - r + 10}" y="${y(S.at(-1)[2]) + (S.at(-1)[2] >= S.at(-1)[1] ? 0 : 12)}">Counted abroad</text><text class="k" x="${W - r + 10}" y="${y(S.at(-1)[1]) + (S.at(-1)[2] >= S.at(-1)[1] ? 12 : 0)}">Counted in the US</text>` : '')
+    + S.map((m, i) => `<rect data-i="${i}" x="${x(i) - w / 2}" y="${top}" width="${w}" height="${H - top - b}" fill="transparent"/>`).join('');
+  svg.onpointermove = e => { const i = e.target.dataset?.i, tip = $('tip'); tip.hidden = i == null; if (i == null) return; const m = S[i]; tip.textContent = `${month(m[0])}\nCounted in the US: ${num(m[1])} tonnes\nCounted abroad: ${num(m[2])} tonnes${m[4] ? `\nProbably missing: ${num(m[4])} tonnes` : ''}`; tip.style.left = `${Math.min(innerWidth - 270, e.clientX + 14)}px`; tip.style.top = `${e.clientY + 14}px`; };
+  svg.onpointerleave = () => { $('tip').hidden = true; };
+  $('gaps').innerHTML = table(['Country', 'Months', 'Newest', 'Tonnes missing then'], gone.map(([, q, m]) => [esc(q.name), num(m.length), month(m.at(-1)[0]), num(m.at(-1)[4])]));
+  const R = L.reporters.filter(q => q.reporter === 'US' || P[q.reporter]).slice(0, 14); $('offices').innerHTML = table(['Office', 'Newest month', 'Tonnes that month'], R.map(q => [esc(q.name), month(q.newest), num(q.tonnes)]));
+}
+$('end').onchange = e => ends(e.target.value); addEventListener('resize', () => L && ends($('end').value));
+
 // SQL in the browser. The database file is fetched only when someone runs a question.
 const ASKS = {
   'Which countries are exposed now?': 'select country_name, airports, tonnes_day, tonnes_exposed\nfrom country_status\nwhere tonnes_exposed > 0\norder by tonnes_exposed desc;',
   'Which reports came latest?': "select airport, city, country, event_at, arrived_at, minutes_late\nfrom arrivals\nwhere late\norder by minutes_late desc\nlimit 20;",
   'What did we know at an earlier time?': "-- Only reports that had arrived by then. Late ones are left out, as they were on the day.\nwith known as (\n    select airport, max(event_at) as newest\n    from weather, clock\n    where julianday(arrived_at) <= julianday(now) - 6 / 24.0   -- six hours ago\n    group by airport)\nselect a.region, count(*) as airports, count(k.newest) as had_reported, min(k.newest) as oldest_report\nfrom airports a left join known k on k.airport = a.code\ngroup by a.region\norder by airports desc;",
   'Where does the forecast miss most?': "select c.name, round(100.0 * sum(abs(a.actual - a.forecast)) / sum(a.actual), 1) as error_percent,\n       round(100.0 * avg(a.inside_range)) as inside_range_percent\nfrom accuracy a join countries c using (country)\nwhere a.months_ahead = 3\ngroup by a.country\norder by error_percent desc;",
+  'Which months are missing from the US data?': "select c.name, b.month, b.us, b.abroad, round(b.expected) as expected, round(b.missing) as missing\nfrom both_ends b join countries c using (country)\nwhere b.missing > 0\norder by c.name, b.month;",
   'Which plans save the most?': "select p.airport, c.name as country, p.month, p.planned, p.safe_from, p.safe_to, p.change, p.saving\nfrom plans p join countries c using (country)\norder by p.saving desc\nlimit 20;",
   'Growth on a year before': "with m as (\n    select country, month, tonnes, lag(tonnes, 12) over (partition by country order by month) as year_ago\n    from cargo_now where reporter = 'US')\nselect c.name, m.month, m.tonnes, round(100.0 * (m.tonnes / m.year_ago - 1), 1) as growth_percent\nfrom m join countries c using (country)\nwhere m.month = (select max(month) from m) and m.year_ago > 500\norder by growth_percent desc;"};
 let engine = null, answer = null;
@@ -106,7 +127,7 @@ async function newest() {                        // The live branch can be ahead
 }
 async function refresh(first) {
   const got = await newest(); if (!first && got.data.now <= L.now) { kpis(); return; }
-  L = got.data; base = got.from; if (engine) engine = null; tower.setData(L); shown = -99; kpis(); tables(); words();
+  L = got.data; base = got.from; if (engine) engine = null; tower.setData(L); shown = -99; kpis(); tables(); ends(); words();
 }
 let before = performance.now();
 function loop(now) {

@@ -56,6 +56,14 @@ select s.country, s.country_name, s.region, count(*) as airports, sum(s.status <
        round(sum(case when s.status = 'bad weather' then s.tonnes_day else 0 end), 1) as tonnes_exposed
 from airport_status s where s.country <> 'US' group by s.country;
 
+-- How far each country's own cargo report has come.
+drop view if exists reporters;
+create view reporters as
+select r.reporter, coalesce(n.name, r.reporter) as name, r.month as newest, r.months, r.tonnes
+from (select reporter, month, tonnes, count(*) over (partition by reporter) as months, row_number() over (partition by reporter order by month desc) as n
+      from cargo_now where reporter <> 'US' or country = 'ALL') r
+left join countries n on n.country = r.reporter where r.n = 1;
+
 drop view if exists kpis;
 create view kpis as
 with recent as (
@@ -72,7 +80,7 @@ union all select 2, 'inside_range', 'Months inside the forecast range', (select 
 union all select 3, 'cargo', 'Export cargo, newest month', (select tonnes from monthly join latest using (month)), 'tonnes', (select tonnes from year_ago), null,
        (select 'Official data for ' || month || ', against the same month a year before' from latest), 'monthly'
 union all select 4, 'plans_outside', 'Plans outside their safe zone', (select value from plan_totals where name = 'outside'), 'count', null, 'low',
-       (select 'Of ' || cast(value as integer) || ' plans reviewed' from plan_totals where name = 'reviewed'), 'monthly'
+       (select 'Of ' || printf('%,d', value) || ' plans reviewed' from plan_totals where name = 'reviewed'), 'monthly'
 union all select 5, 'saving_open', 'Saving still open', (select value from plan_totals where name = 'all_saves'), 'tonnes', null, 'low', 'In tonnes of early space, if every plan were changed', 'monthly'
 union all select 6, 'airports_reporting', 'Airports reporting', (select avg(status <> 'silent') from airport_status), 'percent', 0.95, 'high',
        (select sum(status <> 'silent') || ' of ' || count(*) || ' airports sent a report in the last two hours' from airport_status), 'live'
@@ -80,8 +88,8 @@ union all select 7, 'late_reports', 'Reports arriving late', (select avg(late) f
        'More than 15 minutes after the event, last 24 hours', 'live'
 union all select 8, 'exposed', 'Cargo exposed now', (select sum(tonnes_day) from airport_status where status = 'bad weather' or delay is not null), 'tonnes a day', null, 'low',
        'Usual cargo at airports with bad weather or delays, both ends of each route', 'live'
-union all select 9, 'aircraft', 'Cargo aircraft in the air', (select count(distinct call) from aircraft, clock where julianday(event_at) > julianday(now) - 1 / 24.0), 'count', null, null,
-       'Heard by volunteers'' receivers in the last hour. Oceans are mostly not covered', 'live')
+union all select 9, 'missing', 'Cargo missing from the US data', (select sum(missing) from both_ends where month = (select month from latest)), 'tonnes', null, 'low',
+       (select 'Seen abroad but not in the US figures for ' || month || ', from ' || (select count(distinct reporter) from cargo where reporter <> 'US') || ' countries that count the other end' from latest), 'monthly')
 select a.*, k.now as measured_at,
        case when value is null then 'no data' when target is null or better is null then 'info'
             when better = 'high' then case when value >= target then 'on target' else 'off target' end

@@ -15,6 +15,9 @@ create table if not exists rates (currency text, day text, loaded_at text, per_d
 -- Every version of a figure is kept. A revised figure is added as a new version, and the old one stays.
 create table if not exists cargo (
     reporter text, country text, month text, version integer, tonnes real, loaded_at text, primary key (reporter, country, month, version)) without rowid;
+-- One country in one month, counted at both ends of the route. "expected" is what the US figure should be, given the other side.
+create table if not exists both_ends (
+    country text, month text, us real, abroad real, expected real, missing real, primary key (country, month)) without rowid;
 create table if not exists forecasts (
     made text, model text, country text, month text, months_ahead integer, forecast real, low real, high real, book real, actual real,
     primary key (made, model, country, month)) without rowid;

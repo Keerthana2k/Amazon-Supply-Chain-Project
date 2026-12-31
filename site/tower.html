@@ -28,22 +28,27 @@
   <div class="two"><div><h3>Slowest to report in the last day</h3><div class="scroll"><table id="slow"></table></div></div><div><h3>The last update, source by source</h3><div class="scroll"><table id="loads"></table></div></div></div>
 </div></section>
 <section class="band"><div class="in">
+  <div class="top"><div><h2 id="endsTitle">Both ends of the route</h2><p class="soft" id="endsText"></p></div><label for="end">Country<select id="end"></select></label></div>
+  <div><svg id="ends" height="300" role="img" aria-label="Tonnes a month counted in the US and at the other end"></svg><div class="key" style="margin-top:14px"><span class="k-us">Counted in the US</span><span class="k-abroad">Counted at the other end</span><span class="k-gap">Missing from the US data</span></div></div>
+  <div class="two"><div><h3>Months with a gap</h3><div class="scroll"><table id="gaps"></table></div></div><div><h3>Every office reports at its own speed</h3><div class="scroll"><table id="offices"></table></div></div></div>
+</div></section>
+<section class="band deep"><div class="in">
   <div><h2>From a report to a decision</h2><p class="soft">Everything runs by itself. Live reports show what is exposed today. Only new cargo figures train the forecast again.</p></div>
   <ol class="flow" id="flow"></ol>
 </div></section>
-<section class="band deep" id="ask"><div class="in">
+<section class="band" id="ask"><div class="in">
   <div><h2>Ask the database</h2><p class="soft">This is the same central database, running inside your browser. Pick a question or write your own SQL. Nothing you type can change it.</p></div>
   <div class="asks" id="asks"></div>
   <label for="sql">SQL<textarea id="sql" rows="9" spellcheck="false"></textarea></label>
   <div class="btns"><button class="act solid" id="run">Run</button><button class="act" id="save" disabled>Save the answer as CSV</button><span id="said" class="soft small" role="status"></span></div>
   <div class="scroll answer"><table id="answer"></table></div>
 </div></section>
-<section class="band"><div class="in">
+<section class="band deep"><div class="in">
   <div><h2>Take the live figures with you</h2><p class="soft">These files are written again on every update.</p></div>
   <div class="gets" id="gets"></div>
 </div></section>
-<section class="band deep"><div class="in"><div class="two">
-  <div><h3>What is real</h3><ul><li>Airport reports come from the <a href="https://aviationweather.gov/data/api/">US Aviation Weather Center</a>, which gathers them from airports in every country. The delays shown are the true ones.</li><li>Cargo figures are official, from the US Department of Transportation. They are monthly and arrive about ten weeks late.</li><li>Aircraft are those heard by volunteers' receivers, from <a href="https://www.adsb.lol/">adsb.lol</a>.</li></ul></div>
+<section class="band"><div class="in"><div class="two">
+  <div><h3>What is real</h3><ul><li>Airport reports come from the <a href="https://aviationweather.gov/data/api/">US Aviation Weather Center</a>, which gathers them from airports in every country. The delays shown are the true ones.</li><li>Cargo figures are official, from the US Department of Transportation. They are monthly and arrive about ten weeks late.</li><li>Cargo counted at the other end comes from <a href="https://ec.europa.eu/eurostat/databrowser/view/avia_goocc/default/table">Eurostat</a>, which collects it from each country's statistics office. The gaps are our own finding. The US department has not confirmed them, and the forecast is not changed for them.</li></ul></div>
   <div><h3>What this cannot do</h3><ul><li>Live reports do not change the monthly forecast. We tested live flight activity, and it did not help.</li><li>No company data is used. The plans are practice plans, and the prices are assumptions.</li><li>Updates are planned every 30 minutes, but the free service often starts them hours late. The time above is always the true one.</li></ul></div>
 </div></div></section>
 </main>
