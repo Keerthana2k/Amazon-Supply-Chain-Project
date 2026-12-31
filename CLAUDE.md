@@ -9,7 +9,8 @@ A public, live dashboard for US export air cargo. For each destination country i
 In: the whole-network workflow (built), the simulated container tracking (built), the hosted globe and forecast page, scheduled updates, an Excel version of the board, a one-page memo, and a two-minute walkthrough.
 Added on December 27, on request: a hybrid forecast that reads the factors, and a view of what happens after a miss.
 Added on December 27, on request: the operations desk (`site/desk.html`), with automatic reports.
-Out: any further models, logins, paid data, a move to AWS. Stop adding features on December 29.
+Added on December 31, on request: the central database and the control tower (`hub/`, `site/tower.html`), live Excel and a Power BI project.
+Out: any further models, logins, paid data, a move to AWS.
 
 ## Decisions already made
 
@@ -36,6 +37,13 @@ Out: any further models, logins, paid data, a move to AWS. Stop adding features 
 - Operations desk (`site/desk.html`, `site/desk.js`, Python in `ops/`): reads the saved forecast and never changes it. Keep its code out of `pipeline/` and `sql/`, because an edit there retrains the forecast. Actions, prices and uploaded files stay in the browser.
 - The desk's risk signs are fixed (`ops/risks.py`). They were set before scoring, and a sign counts as proven only if it held in both periods. Do not tune them on the test months.
 - The forecast for one company (`ops/own.py`) was chosen on the practice months from six methods, then scored once.
+
+- Central database (`hub/`): seven world regions collect live airport reports by themselves, each into its own SQLite file, and `hub/sql/merge.sql` joins them. Keep it out of `pipeline/` and `sql/`. It reads the forecast and never changes it.
+- Three times are kept for each report: when it happened, when the source had it, and when we loaded it. Late means more than 15 minutes. A correction replaces a report. A revised cargo figure is a new version, and the old one stays.
+- The database lives on the branch `live-data`, which `hub/sync.sh` overwrites with a single commit on every update. Never merge that branch, and never put anything else on it. `site/data/hub/` is not committed.
+- Before a demo, start the workflow "Live session". It updates the database every ten minutes for one to four hours.
+- Both ends (`hub/partners.py`): what 33 European countries count as unloaded from the US, against the US figures. A gap is flagged when the US figure is under 70% of what the other side implies and at least 500 tonnes short. These limits were set after a first look at nine countries and not adjusted since.
+- `powerbi/` is written by `hub/powerbi.py`. Do not edit it by hand. It was checked with Microsoft's own library and file schemas, but not yet opened in Power BI Desktop. The refreshing workbook was not yet opened in Excel for Windows.
 
 ## Method
 
@@ -69,6 +77,7 @@ Container tracking: the hidden total is drawn from the AI's range. Each day's sc
 - The hybrid made no real difference on single airport routes.
 - Operations desk: one of six warning signs held up. Lanes with one US airport handling half or more of the cargo missed 23% of the time, against 17% (practice months 30% against 19%).
 - One company's cargo, tested on 77 airlines, three months ahead, late space 30% dearer: 19% less than booking its recent average (13% to 24%). Almost all of it comes from using a range. Against the same average with a range it was 1% and could be chance. Always say both.
+- Both ends of the route: Luxembourg counted 9,796 tonnes arriving from the US in September 2026, and the US data holds 779. About 8,650 tonnes are probably missing, 3% of all US export cargo. The same gap shows in August to October 2025 and every month since January 2026. It fits Cargolux, whose reports stopped. In March 2026 Türkiye shows a gap of about 8,600 tonnes. Say probably: the US department has not confirmed it.
 - Call it a new combination of known ideas, not a first.
 
 ## Data caveats
@@ -93,6 +102,7 @@ python pipeline/run_model.py        # SQL, checks, backtest, forecasts, ledger
 python pipeline/fetch_live.py       # airport status and weather
 python pipeline/fetch_planes.py     # cargo aircraft positions
 python ops/desk.py                  # the operations desk: accuracy, causes, risks, data checks
+python hub/run.py                   # the central database, the live workbook and the Power BI tables
 python ops/reports.py               # daily brief, monthly review, memo, plain tables
 python -m http.server -d site       # open http://localhost:8000
 python -m pytest -q

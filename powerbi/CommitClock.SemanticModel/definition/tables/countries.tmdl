@@ -1,0 +1,55 @@
+table countries
+	lineageTag: 806425b6-ca7b-534b-856e-49139f763928
+
+	column country
+		dataType: string
+		lineageTag: 7a44f6be-b79e-5701-84bf-28f75a6afb34
+		summarizeBy: none
+		sourceColumn: country
+
+	column name
+		dataType: string
+		lineageTag: 8b18a55d-a2bb-59ea-939a-c7553c78e503
+		summarizeBy: none
+		sourceColumn: name
+
+	column region
+		dataType: string
+		lineageTag: 6978991b-c898-5cc8-b243-518a1d73d1c3
+		summarizeBy: none
+		sourceColumn: region
+
+	column airports
+		dataType: int64
+		lineageTag: cf891b0e-b849-5f33-b39b-22d705483374
+		summarizeBy: none
+		sourceColumn: airports
+
+	column reporting
+		dataType: int64
+		lineageTag: d3641925-dd10-5594-b4da-1cf7eda1221c
+		summarizeBy: none
+		sourceColumn: reporting
+
+	column tonnes_day
+		dataType: double
+		lineageTag: e0bbf5c8-cbd2-5121-82e1-f5d9bb6d1fa4
+		summarizeBy: sum
+		sourceColumn: tonnes_day
+
+	column tonnes_exposed
+		dataType: double
+		lineageTag: 999472d0-9059-589e-89aa-e9985f144e93
+		summarizeBy: sum
+		sourceColumn: tonnes_exposed
+
+	partition countries = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "countries.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headed = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blank = Table.ReplaceValue(Headed, "", null, Replacer.ReplaceValue, Table.ColumnNames(Headed)),
+				    Typed = Table.TransformColumnTypes(Blank, {{"country", type text}, {"name", type text}, {"region", type text}, {"airports", Int64.Type}, {"reporting", Int64.Type}, {"tonnes_day", type number}, {"tonnes_exposed", type number}}, "en-US")
+				in
+				    Typed

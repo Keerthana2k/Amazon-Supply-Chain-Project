@@ -1,0 +1,63 @@
+table both_ends
+	lineageTag: 741f1b30-ef4c-5dff-9986-47d4abccbe92
+
+	column country
+		dataType: string
+		isHidden
+		lineageTag: cdeaf032-84ff-5cfa-b58e-c40b8c950125
+		summarizeBy: none
+		sourceColumn: country
+
+	column name
+		dataType: string
+		lineageTag: 12d2c939-754e-53a4-9726-c2b59673a07d
+		summarizeBy: none
+		sourceColumn: name
+
+	column month
+		dataType: string
+		lineageTag: d9692ed7-33d8-551e-94ea-bccc9842075d
+		summarizeBy: none
+		sourceColumn: month
+
+	column month_start
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: 6b72c55e-673a-58bc-a072-28d4836903f9
+		summarizeBy: none
+		sourceColumn: month_start
+
+	column us
+		dataType: double
+		lineageTag: 17e33e52-034e-51aa-8720-b42316189c94
+		summarizeBy: sum
+		sourceColumn: us
+
+	column abroad
+		dataType: double
+		lineageTag: d8eca16d-c96e-5eca-8bc4-24a0410532d8
+		summarizeBy: sum
+		sourceColumn: abroad
+
+	column expected
+		dataType: double
+		lineageTag: dcc26148-b3d5-538c-baac-bc85b548bf04
+		summarizeBy: none
+		sourceColumn: expected
+
+	column missing
+		dataType: double
+		lineageTag: c7d6fe60-b1cb-5e5c-8d20-164cb0ec6cc5
+		summarizeBy: sum
+		sourceColumn: missing
+
+	partition both_ends = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "both_ends.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headed = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blank = Table.ReplaceValue(Headed, "", null, Replacer.ReplaceValue, Table.ColumnNames(Headed)),
+				    Typed = Table.TransformColumnTypes(Blank, {{"country", type text}, {"name", type text}, {"month", type text}, {"month_start", type date}, {"us", type number}, {"abroad", type number}, {"expected", type number}, {"missing", type number}}, "en-US")
+				in
+				    Typed

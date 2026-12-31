@@ -1,0 +1,214 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "da5ac6e91283505a9fba",
+  "position": {
+    "x": 24,
+    "y": 398,
+    "z": 3000,
+    "height": 306,
+    "width": 1232,
+    "tabOrder": 3000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "drillFilterOtherVisuals": true,
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "airports"
+                    }
+                  },
+                  "Property": "code"
+                }
+              },
+              "queryRef": "airports.code",
+              "nativeQueryRef": "code",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "airports"
+                    }
+                  },
+                  "Property": "city"
+                }
+              },
+              "queryRef": "airports.city",
+              "nativeQueryRef": "city",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "airports"
+                    }
+                  },
+                  "Property": "country_name"
+                }
+              },
+              "queryRef": "airports.country_name",
+              "nativeQueryRef": "country_name",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "airports"
+                    }
+                  },
+                  "Property": "region"
+                }
+              },
+              "queryRef": "airports.region",
+              "nativeQueryRef": "region",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "airports"
+                    }
+                  },
+                  "Property": "status"
+                }
+              },
+              "queryRef": "airports.status",
+              "nativeQueryRef": "status",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "airports"
+                    }
+                  },
+                  "Property": "risk"
+                }
+              },
+              "queryRef": "airports.risk",
+              "nativeQueryRef": "risk",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "airports"
+                    }
+                  },
+                  "Property": "delay"
+                }
+              },
+              "queryRef": "airports.delay",
+              "nativeQueryRef": "delay",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "airports"
+                    }
+                  },
+                  "Property": "tonnes_day"
+                }
+              },
+              "queryRef": "airports.tonnes_day",
+              "nativeQueryRef": "tonnes_day",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "airports"
+                    }
+                  },
+                  "Property": "event_at"
+                }
+              },
+              "queryRef": "airports.event_at",
+              "nativeQueryRef": "event_at",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "airports"
+                    }
+                  },
+                  "Property": "arrived_at"
+                }
+              },
+              "queryRef": "airports.arrived_at",
+              "nativeQueryRef": "arrived_at",
+              "active": true
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Airports'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#10151C'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

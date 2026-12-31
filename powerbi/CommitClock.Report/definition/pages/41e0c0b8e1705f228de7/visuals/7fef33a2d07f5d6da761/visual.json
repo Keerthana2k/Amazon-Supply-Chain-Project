@@ -1,0 +1,49 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "7fef33a2d07f5d6da761",
+  "position": {
+    "x": 24,
+    "y": 12,
+    "z": 0,
+    "height": 76,
+    "width": 1232,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "textbox",
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Is every part of the world reporting?",
+                    "textStyle": {
+                      "fontSize": "20pt",
+                      "color": "#10151C",
+                      "fontWeight": "bold"
+                    }
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Complete to: the time by which 95% of the region's cargo has reported. Late: more than 15 minutes after the event.",
+                    "textStyle": {
+                      "fontSize": "11pt",
+                      "color": "#10151C"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

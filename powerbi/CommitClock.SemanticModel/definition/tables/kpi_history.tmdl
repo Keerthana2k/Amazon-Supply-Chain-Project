@@ -1,0 +1,45 @@
+table kpi_history
+	lineageTag: ef8553ff-b278-5a9f-bb59-6fd3dcca10f2
+
+	column run_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 4df0f100-f1f3-54d7-a3e4-c0856608ff33
+		summarizeBy: none
+		sourceColumn: run_at
+
+	column kpi
+		dataType: string
+		lineageTag: a1105b66-3bce-549c-afd2-764c58b829ee
+		summarizeBy: none
+		sourceColumn: kpi
+
+	column name
+		dataType: string
+		lineageTag: fc3d019d-7d65-539a-843c-c570d2cecdad
+		summarizeBy: none
+		sourceColumn: name
+
+	column value
+		dataType: double
+		lineageTag: 43684fbb-7561-56da-aef9-75a9b5bf1267
+		summarizeBy: none
+		sourceColumn: value
+
+	column unit
+		dataType: string
+		lineageTag: 0dec2ba8-1e56-5a0b-ac41-3f81290685f2
+		summarizeBy: none
+		sourceColumn: unit
+
+	partition kpi_history = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "kpi_history.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headed = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blank = Table.ReplaceValue(Headed, "", null, Replacer.ReplaceValue, Table.ColumnNames(Headed)),
+				    Typed = Table.TransformColumnTypes(Blank, {{"run_at", type datetimezone}, {"kpi", type text}, {"name", type text}, {"value", type number}, {"unit", type text}}, "en-US"),
+				    Clock = Table.TransformColumns(Typed, {{"run_at", each if _ = null then null else DateTimeZone.RemoveZone(DateTimeZone.ToUtc(_)), type nullable datetime}})
+				in
+				    Clock

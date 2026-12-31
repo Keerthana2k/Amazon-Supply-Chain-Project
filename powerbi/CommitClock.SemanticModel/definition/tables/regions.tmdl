@@ -1,0 +1,75 @@
+table regions
+	lineageTag: d93278c7-ec3e-546d-944d-2d07d92aeb98
+
+	column region
+		dataType: string
+		lineageTag: ef72f6e4-62bf-5369-89e7-3ce58d6433b2
+		summarizeBy: none
+		sourceColumn: region
+
+	column airports
+		dataType: int64
+		lineageTag: 656f9275-95cf-554e-b96c-796d89b50ee9
+		summarizeBy: none
+		sourceColumn: airports
+
+	column reporting
+		dataType: int64
+		lineageTag: 73c0a6a4-45bc-50c1-a2a3-4d9eeb69de32
+		summarizeBy: none
+		sourceColumn: reporting
+
+	column tonnes_day
+		dataType: double
+		lineageTag: c20f292e-4818-554d-a6e2-a6de052868e7
+		summarizeBy: sum
+		sourceColumn: tonnes_day
+
+	column tonnes_exposed
+		dataType: double
+		lineageTag: c27b0a5b-7f9b-566e-8e9c-e1c37f7bc26b
+		summarizeBy: sum
+		sourceColumn: tonnes_exposed
+
+	column complete_to
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 2c085456-fd14-5012-acae-8ab0cbb1755d
+		summarizeBy: none
+		sourceColumn: complete_to
+
+	column reports
+		dataType: int64
+		lineageTag: 3ccec307-832a-5546-96c8-9b6760cedabe
+		summarizeBy: none
+		sourceColumn: reports
+
+	column late_share
+		dataType: double
+		lineageTag: e0681ea2-1740-52d7-9382-df79425b614d
+		summarizeBy: none
+		sourceColumn: late_share
+
+	column average_minutes
+		dataType: double
+		lineageTag: 5d504430-9092-5ad0-8171-a0bbba06282a
+		summarizeBy: none
+		sourceColumn: average_minutes
+
+	column corrected
+		dataType: int64
+		lineageTag: b9c92d0a-5e58-57b8-ba4c-deda8c8b04b6
+		summarizeBy: none
+		sourceColumn: corrected
+
+	partition regions = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "regions.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headed = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blank = Table.ReplaceValue(Headed, "", null, Replacer.ReplaceValue, Table.ColumnNames(Headed)),
+				    Typed = Table.TransformColumnTypes(Blank, {{"region", type text}, {"airports", Int64.Type}, {"reporting", Int64.Type}, {"tonnes_day", type number}, {"tonnes_exposed", type number}, {"complete_to", type datetimezone}, {"reports", Int64.Type}, {"late_share", type number}, {"average_minutes", type number}, {"corrected", Int64.Type}}, "en-US"),
+				    Clock = Table.TransformColumns(Typed, {{"complete_to", each if _ = null then null else DateTimeZone.RemoveZone(DateTimeZone.ToUtc(_)), type nullable datetime}})
+				in
+				    Clock

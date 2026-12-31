@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 site/reports/daily-brief.*
 site/reports/index.json
+site/data/hub/

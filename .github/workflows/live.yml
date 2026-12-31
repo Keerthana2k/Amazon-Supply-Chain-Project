@@ -1,0 +1,37 @@
+name: Live session
+# Start this before a demo. It updates the central database every ten minutes until the time is up.
+# The control tower picks up each update by itself, without a new deployment.
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: How many hours to keep the data fresh
+        type: choice
+        options: ["1", "2", "3", "4"]
+        default: "2"
+permissions:
+  contents: write
+concurrency:
+  group: live
+  cancel-in-progress: true
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 260
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - env:
+          HOURS: ${{ inputs.hours }}
+        run: |
+          pip install requests xlsxwriter
+          end=$(( $(date +%s) + HOURS * 3600 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            python pipeline/fetch_planes.py || echo "Aircraft were not updated."
+            bash hub/sync.sh
+            sleep 600
+          done

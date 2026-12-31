@@ -1,0 +1,2 @@
+expression BaseUrl = "https://raw.githubusercontent.com/Keerthana2k/Amazon-Supply-Chain-Project/live-data/" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: d453d389-73c5-596b-a40a-b5a660ac89af

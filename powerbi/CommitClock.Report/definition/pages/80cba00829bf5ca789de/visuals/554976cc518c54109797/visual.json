@@ -1,0 +1,49 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "554976cc518c54109797",
+  "position": {
+    "x": 24,
+    "y": 12,
+    "z": 0,
+    "height": 76,
+    "width": 1232,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "textbox",
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Do both ends of the route count the same cargo?",
+                    "textStyle": {
+                      "fontSize": "20pt",
+                      "color": "#10151C",
+                      "fontWeight": "bold"
+                    }
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "US figures against what European countries say arrived from the US. A sudden gap points to an airline missing from the US data.",
+                    "textStyle": {
+                      "fontSize": "11pt",
+                      "color": "#10151C"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

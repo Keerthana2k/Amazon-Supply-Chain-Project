@@ -1,0 +1,89 @@
+table accuracy
+	lineageTag: 5ed72f57-1179-570b-956e-16669dd74696
+
+	measure 'Error in selection' = DIVIDE(SUM(accuracy[miss]), SUM(accuracy[actual]))
+		formatString: 0.0%
+		lineageTag: d8d7fb14-c367-52b4-94f6-abfd2869b0b4
+
+	measure 'Range hit rate' = AVERAGE(accuracy[inside_range])
+		formatString: 0.0%
+		lineageTag: d661b365-f4eb-50b9-963f-ee5c0c703193
+
+	column country
+		dataType: string
+		isHidden
+		lineageTag: e8ba479b-8ec8-5130-b48a-71adee38e1b7
+		summarizeBy: none
+		sourceColumn: country
+
+	column name
+		dataType: string
+		lineageTag: fae491f8-e764-5177-8271-bfedd9db5eaf
+		summarizeBy: none
+		sourceColumn: name
+
+	column month
+		dataType: string
+		lineageTag: 12403d7e-f3e8-5a88-8a09-1c24fd7c205d
+		summarizeBy: none
+		sourceColumn: month
+
+	column month_start
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: 4552b2d6-f140-5afc-8eeb-c4789572edec
+		summarizeBy: none
+		sourceColumn: month_start
+
+	column months_ahead
+		dataType: int64
+		lineageTag: cd51c2fe-8235-59b5-a2a7-3922a90a49c8
+		summarizeBy: none
+		sourceColumn: months_ahead
+
+	column forecast
+		dataType: double
+		lineageTag: 140c9738-a52a-5791-ba4d-7a229b98c648
+		summarizeBy: sum
+		sourceColumn: forecast
+
+	column low
+		dataType: double
+		lineageTag: 8add631e-66c6-5262-ad3f-13a161a0b101
+		summarizeBy: sum
+		sourceColumn: low
+
+	column high
+		dataType: double
+		lineageTag: 3a060016-e6da-5ba2-9d23-d6260426b94b
+		summarizeBy: sum
+		sourceColumn: high
+
+	column actual
+		dataType: double
+		lineageTag: e46c195f-ccba-516f-b824-e82ab0de52d1
+		summarizeBy: none
+		sourceColumn: actual
+
+	column miss
+		dataType: double
+		lineageTag: b66dc9e5-7688-5289-88dd-62532d486ea6
+		summarizeBy: none
+		sourceColumn: miss
+
+	column inside_range
+		dataType: int64
+		lineageTag: fc38e279-3e6b-59d9-a3c3-038ab6bd0e01
+		summarizeBy: none
+		sourceColumn: inside_range
+
+	partition accuracy = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "accuracy.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headed = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blank = Table.ReplaceValue(Headed, "", null, Replacer.ReplaceValue, Table.ColumnNames(Headed)),
+				    Typed = Table.TransformColumnTypes(Blank, {{"country", type text}, {"name", type text}, {"month", type text}, {"month_start", type date}, {"months_ahead", Int64.Type}, {"forecast", type number}, {"low", type number}, {"high", type number}, {"actual", type number}, {"miss", type number}, {"inside_range", Int64.Type}}, "en-US")
+				in
+				    Typed
