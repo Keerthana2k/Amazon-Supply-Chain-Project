@@ -1,0 +1,49 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "96184ad0283550a3a509",
+  "position": {
+    "x": 24,
+    "y": 12,
+    "z": 0,
+    "height": 76,
+    "width": 1232,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "textbox",
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Commit Clock: control tower",
+                    "textStyle": {
+                      "fontSize": "20pt",
+                      "color": "#10151C",
+                      "fontWeight": "bold"
+                    }
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Figures refresh from the public central database. Prices and plans are examples, not a company's bookings.",
+                    "textStyle": {
+                      "fontSize": "11pt",
+                      "color": "#10151C"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

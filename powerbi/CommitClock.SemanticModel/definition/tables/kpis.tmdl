@@ -1,0 +1,100 @@
+table kpis
+	lineageTag: 90433a7f-85e1-58b1-9bd5-9930d018aba9
+
+	measure 'Forecast error' = CALCULATE(MAX(kpis[value]), kpis[kpi] = "forecast_error")
+		formatString: 0.0%
+		lineageTag: b0e435ab-14b3-5c08-861d-9832ab0de0ba
+
+	measure 'Inside range' = CALCULATE(MAX(kpis[value]), kpis[kpi] = "inside_range")
+		formatString: 0.0%
+		lineageTag: 3b8411d1-2eb8-5790-92cc-2e880469318a
+
+	measure 'Newest month tonnes' = CALCULATE(MAX(kpis[value]), kpis[kpi] = "cargo")
+		formatString: #,##0
+		lineageTag: 76ea40b0-16b9-5d40-bc51-6bac12b0b9fa
+
+	measure 'Change on last year' = VAR a = [Newest month tonnes] VAR b = CALCULATE(MAX(kpis[target]), kpis[kpi] = "cargo") RETURN DIVIDE(a - b, b)
+		formatString: +0.0%;-0.0%
+		lineageTag: d33df7cc-0d4b-5c5d-92e6-08e4f28b0eb5
+
+	measure 'Plans outside' = CALCULATE(MAX(kpis[value]), kpis[kpi] = "plans_outside")
+		formatString: #,##0
+		lineageTag: e44a8f10-cac1-59bc-9e23-77a8a8ceda8b
+
+	measure 'Airports reporting' = CALCULATE(MAX(kpis[value]), kpis[kpi] = "airports_reporting")
+		formatString: 0.0%
+		lineageTag: 96e52ebe-f88b-5270-9bec-d689c0a379bd
+
+	measure 'Late reports' = CALCULATE(MAX(kpis[value]), kpis[kpi] = "late_reports")
+		formatString: 0.0%
+		lineageTag: 4582a167-95b0-551f-b1ea-04a122d23d9c
+
+	measure 'Updated' = FORMAT(MAX(kpis[measured_at]), "d mmm yyyy, hh:nn") & " UTC"
+		lineageTag: f0dc9cf9-4609-518f-ac3b-9d62b6ba3dc2
+
+	column kpi
+		dataType: string
+		lineageTag: 5aeb32fa-16d8-5ea7-9a1f-5bc61d7ab8bb
+		summarizeBy: none
+		sourceColumn: kpi
+
+	column name
+		dataType: string
+		lineageTag: e0e99636-d40d-50b9-a8bf-a31984eb5f1a
+		summarizeBy: none
+		sourceColumn: name
+
+	column value
+		dataType: double
+		lineageTag: 52bfab00-9f7e-533c-afe4-c570c6dc8c62
+		summarizeBy: none
+		sourceColumn: value
+
+	column unit
+		dataType: string
+		lineageTag: 0cc8a626-508b-5937-86fc-319a7fbf51eb
+		summarizeBy: none
+		sourceColumn: unit
+
+	column target
+		dataType: double
+		lineageTag: 916e60fa-0bc6-5763-8d94-733210f9e823
+		summarizeBy: none
+		sourceColumn: target
+
+	column status
+		dataType: string
+		lineageTag: 00886c8e-0ae6-557e-9ab7-e5330c9632bd
+		summarizeBy: none
+		sourceColumn: status
+
+	column changes
+		dataType: string
+		lineageTag: 857425cf-29da-578e-a9bf-e550d3a058c8
+		summarizeBy: none
+		sourceColumn: changes
+
+	column note
+		dataType: string
+		lineageTag: 4c79f1a9-2b37-55e0-882d-5fa954cee0fc
+		summarizeBy: none
+		sourceColumn: note
+
+	column measured_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 6ebe467c-1d0f-5f2a-b80e-a6ead427ee6e
+		summarizeBy: none
+		sourceColumn: measured_at
+
+	partition kpis = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "kpis.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headed = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blank = Table.ReplaceValue(Headed, "", null, Replacer.ReplaceValue, Table.ColumnNames(Headed)),
+				    Typed = Table.TransformColumnTypes(Blank, {{"kpi", type text}, {"name", type text}, {"value", type number}, {"unit", type text}, {"target", type number}, {"status", type text}, {"changes", type text}, {"note", type text}, {"measured_at", type datetimezone}}, "en-US"),
+				    Clock = Table.TransformColumns(Typed, {{"measured_at", each if _ = null then null else DateTimeZone.RemoveZone(DateTimeZone.ToUtc(_)), type nullable datetime}})
+				in
+				    Clock

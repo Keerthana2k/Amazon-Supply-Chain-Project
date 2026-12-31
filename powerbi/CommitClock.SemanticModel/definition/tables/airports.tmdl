@@ -1,0 +1,101 @@
+table airports
+	lineageTag: f641b751-05d6-5f97-aa07-924abaf53afa
+
+	column code
+		dataType: string
+		lineageTag: 2dce6f32-0124-53ac-b483-32e6c02d4490
+		summarizeBy: none
+		sourceColumn: code
+
+	column city
+		dataType: string
+		lineageTag: 8c4bddca-e330-560e-8b93-ea0c27525bc3
+		summarizeBy: none
+		sourceColumn: city
+
+	column country
+		dataType: string
+		isHidden
+		lineageTag: 7551a651-ab23-5c7b-8486-0d3b630db690
+		summarizeBy: none
+		sourceColumn: country
+
+	column country_name
+		dataType: string
+		lineageTag: fea33193-21d2-5b37-ac13-278c061959f5
+		summarizeBy: none
+		sourceColumn: country_name
+
+	column region
+		dataType: string
+		lineageTag: 38c98637-1404-5a66-b8fa-78fb351a32cf
+		summarizeBy: none
+		sourceColumn: region
+
+	column lat
+		dataType: double
+		lineageTag: 70b51d9b-5634-5466-b620-166a8729745b
+		summarizeBy: none
+		sourceColumn: lat
+
+	column lon
+		dataType: double
+		lineageTag: 45216a9b-0d4c-5874-b3ac-cbb7452f99ba
+		summarizeBy: none
+		sourceColumn: lon
+
+	column tonnes_day
+		dataType: double
+		lineageTag: 820cab21-b4df-526b-a2c1-4f460775ef18
+		summarizeBy: sum
+		sourceColumn: tonnes_day
+
+	column status
+		dataType: string
+		lineageTag: 2c6ae7cd-d670-50e3-aff9-931e4fecdc53
+		summarizeBy: none
+		sourceColumn: status
+
+	column risk
+		dataType: string
+		lineageTag: 185268c5-e1ca-5f91-87a8-2af435dff0b9
+		summarizeBy: none
+		sourceColumn: risk
+
+	column delay
+		dataType: string
+		lineageTag: 9068cee4-a6c1-5d09-9c1c-e529b6d68ebc
+		summarizeBy: none
+		sourceColumn: delay
+
+	column event_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: c21216db-0457-5d11-b59d-842d02f2c3d8
+		summarizeBy: none
+		sourceColumn: event_at
+
+	column arrived_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: b7c8a587-b7d2-50a6-946f-524bdd3df3a4
+		summarizeBy: none
+		sourceColumn: arrived_at
+
+	column age_minutes
+		dataType: double
+		lineageTag: a3cbc015-273e-5432-9117-800bd87f4f5f
+		summarizeBy: none
+		sourceColumn: age_minutes
+
+	partition airports = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "airports.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headed = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blank = Table.ReplaceValue(Headed, "", null, Replacer.ReplaceValue, Table.ColumnNames(Headed)),
+				    Typed = Table.TransformColumnTypes(Blank, {{"code", type text}, {"city", type text}, {"country", type text}, {"country_name", type text}, {"region", type text}, {"lat", type number}, {"lon", type number}, {"tonnes_day", type number}, {"status", type text}, {"risk", type text}, {"delay", type text}, {"event_at", type datetimezone}, {"arrived_at", type datetimezone}, {"age_minutes", type number}}, "en-US"),
+				    Clock = Table.TransformColumns(Typed, {{"event_at", each if _ = null then null else DateTimeZone.RemoveZone(DateTimeZone.ToUtc(_)), type nullable datetime}, {"arrived_at", each if _ = null then null else DateTimeZone.RemoveZone(DateTimeZone.ToUtc(_)), type nullable datetime}})
+				in
+				    Clock

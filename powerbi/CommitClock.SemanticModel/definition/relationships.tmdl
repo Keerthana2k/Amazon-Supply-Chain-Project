@@ -1,0 +1,11 @@
+relationship 13e7c52d-7412-5521-97bd-8c1876f220e6
+	fromColumn: timeline.country
+	toColumn: countries.country
+
+relationship 02bf23fb-c7b0-52c6-b5aa-2442e79da360
+	fromColumn: accuracy.country
+	toColumn: countries.country
+
+relationship 30259b03-8c4c-5923-b1f3-5f096ad82569
+	fromColumn: airports.country
+	toColumn: countries.country

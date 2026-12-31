@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Commit Clock: control tower</title>
+<meta name="description" content="Live reports from airports in 82 countries, joined in one database that feeds the forecast, the key figures, Excel and Power BI.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="tower.css">
+</head><body>
+<section class="stage tower" aria-label="Data arriving from around the world">
+  <div class="world" id="world"><canvas tabindex="0" aria-label="A 3D globe next to the central database. Drag or use the arrow keys to turn it."></canvas><div class="labels" aria-hidden="true"></div></div>
+  <div class="over">
+    <header><b>Commit Clock</b><a href="index.html">Globe</a><a href="desk.html">Operations desk</a></header>
+    <div class="speed" role="group" aria-label="Choose a view"><button id="vArrive" aria-pressed="true">Data arriving</button><button id="vLand" aria-pressed="false">Cargo in 3D</button></div>
+    <h1 id="title">Loading the central database</h1>
+    <p id="text" class="soft"></p>
+    <ul class="places" id="places"></ul>
+  </div>
+  <div class="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">&minus;</button></div>
+  <div class="foot"><div class="player" id="player"><button class="act" id="play">Pause</button><label for="when" class="when"><span id="clock"></span><input type="range" id="when" min="0" max="1440" step="1" value="0"></label></div><div class="key" id="key"></div></div>
+</section>
+<main>
+<section class="band"><div class="in">
+  <div><h2>Key figures</h2><p class="soft" id="fresh"></p></div>
+  <div class="kpis" id="kpis"></div>
+</div></section>
+<section class="band deep"><div class="in">
+  <div><h2>No part of the world waits for another</h2><p class="soft">Each region collects by itself, into its own small database. SQL then joins the seven parts into one. A late report is filed under the time it describes. A corrected report replaces the first one. If a region cannot be reached, the others still update, and the next run fetches what was missed.</p></div>
+  <div class="scroll"><table id="regions"></table></div>
+  <div class="two"><div><h3>Slowest to report in the last day</h3><div class="scroll"><table id="slow"></table></div></div><div><h3>The last update, source by source</h3><div class="scroll"><table id="loads"></table></div></div></div>
+</div></section>
+<section class="band"><div class="in">
+  <div><h2>From a report to a decision</h2><p class="soft">Everything runs by itself. Live reports show what is exposed today. Only new cargo figures train the forecast again.</p></div>
+  <ol class="flow" id="flow"></ol>
+</div></section>
+<section class="band deep" id="ask"><div class="in">
+  <div><h2>Ask the database</h2><p class="soft">This is the same central database, running inside your browser. Pick a question or write your own SQL. Nothing you type can change it.</p></div>
+  <div class="asks" id="asks"></div>
+  <label for="sql">SQL<textarea id="sql" rows="9" spellcheck="false"></textarea></label>
+  <div class="btns"><button class="act solid" id="run">Run</button><button class="act" id="save" disabled>Save the answer as CSV</button><span id="said" class="soft small" role="status"></span></div>
+  <div class="scroll answer"><table id="answer"></table></div>
+</div></section>
+<section class="band"><div class="in">
+  <div><h2>Take the live figures with you</h2><p class="soft">These files are written again on every update.</p></div>
+  <div class="gets" id="gets"></div>
+</div></section>
+<section class="band deep"><div class="in"><div class="two">
+  <div><h3>What is real</h3><ul><li>Airport reports come from the <a href="https://aviationweather.gov/data/api/">US Aviation Weather Center</a>, which gathers them from airports in every country. The delays shown are the true ones.</li><li>Cargo figures are official, from the US Department of Transportation. They are monthly and arrive about ten weeks late.</li><li>Aircraft are those heard by volunteers' receivers, from <a href="https://www.adsb.lol/">adsb.lol</a>.</li></ul></div>
+  <div><h3>What this cannot do</h3><ul><li>Live reports do not change the monthly forecast. We tested live flight activity, and it did not help.</li><li>No company data is used. The plans are practice plans, and the prices are assumptions.</li><li>Updates are planned every 30 minutes, but the free service often starts them hours late. The time above is always the true one.</li></ul></div>
+</div></div></section>
+</main>
+<div class="tip" id="tip" hidden></div>
+<script type="module" src="tower.js"></script>
+</body></html>

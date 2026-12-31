@@ -1,0 +1,63 @@
+table timeline
+	lineageTag: 73fd67b0-54a8-5608-97cf-0baa465732ce
+
+	column country
+		dataType: string
+		isHidden
+		lineageTag: 2a4abb5e-92e2-5194-99a7-c373d4ab88ab
+		summarizeBy: none
+		sourceColumn: country
+
+	column name
+		dataType: string
+		lineageTag: 3fa3b9fc-ddfb-5005-ac01-51907bed00ee
+		summarizeBy: none
+		sourceColumn: name
+
+	column month
+		dataType: string
+		lineageTag: b04e2dc5-2959-53ac-8e44-59cfb7b28c5a
+		summarizeBy: none
+		sourceColumn: month
+
+	column month_start
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: 9c792be2-c132-5cae-ac96-0d49464375ea
+		summarizeBy: none
+		sourceColumn: month_start
+
+	column carried
+		dataType: double
+		lineageTag: 8d9f424b-d278-54c6-844e-88de1bae3201
+		summarizeBy: sum
+		sourceColumn: carried
+
+	column forecast
+		dataType: double
+		lineageTag: b40d5b4b-f2ee-5f72-88a9-63a44d639b4c
+		summarizeBy: sum
+		sourceColumn: forecast
+
+	column low
+		dataType: double
+		lineageTag: d740a482-0718-5604-8bca-875503c2dff0
+		summarizeBy: sum
+		sourceColumn: low
+
+	column high
+		dataType: double
+		lineageTag: 239c5922-17b9-5cb7-a0af-a95419a73d57
+		summarizeBy: sum
+		sourceColumn: high
+
+	partition timeline = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "timeline.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headed = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blank = Table.ReplaceValue(Headed, "", null, Replacer.ReplaceValue, Table.ColumnNames(Headed)),
+				    Typed = Table.TransformColumnTypes(Blank, {{"country", type text}, {"name", type text}, {"month", type text}, {"month_start", type date}, {"carried", type number}, {"forecast", type number}, {"low", type number}, {"high", type number}}, "en-US")
+				in
+				    Typed

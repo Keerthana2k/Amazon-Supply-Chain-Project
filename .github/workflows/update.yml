@@ -52,7 +52,8 @@ jobs:
           git config user.name "commit-clock"
           git config user.email "actions@users.noreply.github.com"
           python routes/build.py || echo "The route details were not updated. The page keeps the last good ones."
-          git add site/data/routes site/data/model.json site/data/network.json site/data/plans.json site/data/ledger.json data/drivers.csv
+          python hub/stations.py || echo "The list of airports was not updated."
+          git add data/stations.csv site/data/routes site/data/model.json site/data/network.json site/data/plans.json site/data/ledger.json data/drivers.csv
           git diff --cached --quiet || (git commit -m "Daily forecast update" && git pull --rebase --autostash && git push)
       - id: desk                          # The operations desk and its reports. If this fails, the last good ones stay.
         if: env.FULL == 'true' && steps.forecast.outcome == 'success'
@@ -86,10 +87,11 @@ jobs:
           key: planes-${{ github.run_id }}
           restore-keys: planes-
       - run: |
-          pip install requests
+          pip install requests xlsxwriter
           python pipeline/fetch_live.py
           python pipeline/fetch_planes.py
           python ops/reports.py || echo "The daily brief was not written."
+          bash hub/sync.sh                   # The central database: fetch it, join what is new, publish it.
       - if: github.event.schedule == '15 11 * * *'          # Once a day, to a team chat, if the owner has set the address.
         continue-on-error: true
         env:

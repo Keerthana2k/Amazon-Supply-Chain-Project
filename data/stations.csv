@@ -1,0 +1,191 @@
+code,icao,city,country,region,lat,lon,tz,tonnes_day
+MIA,KMIA,Miami,US,United States,25.8,-80.29,America/New_York,2267.6
+ORD,KORD,Chicago,US,United States,41.98,-87.91,America/Chicago,1167.0
+LAX,KLAX,Los Angeles,US,United States,33.94,-118.41,America/Los_Angeles,1014.0
+JFK,KJFK,New York,US,United States,40.64,-73.78,America/New_York,775.0
+ANC,PANC,Anchorage,US,United States,61.17,-150.0,America/Anchorage,638.4
+MEM,KMEM,Memphis,US,United States,35.04,-89.98,America/Chicago,525.8
+DFW,KDFW,Dallas-Fort Worth,US,United States,32.9,-97.04,America/Chicago,474.0
+ATL,KATL,Atlanta,US,United States,33.64,-84.43,America/New_York,387.0
+CVG,KCVG,Cincinnati,US,United States,39.05,-84.67,America/New_York,379.5
+SFO,KSFO,San Francisco,US,United States,37.62,-122.38,America/Los_Angeles,294.1
+SDF,KSDF,Louisville,US,United States,38.17,-85.74,America/Kentucky/Louisville,244.9
+IAH,KIAH,Houston,US,United States,29.98,-95.34,America/Chicago,226.4
+EWR,KEWR,Newark,US,United States,40.69,-74.17,America/New_York,207.1
+SEA,KSEA,Seattle,US,United States,47.45,-122.31,America/Los_Angeles,144.9
+IAD,KIAD,Washington,US,United States,38.95,-77.46,America/New_York,131.0
+HNL,PHNL,Honolulu,US,United States,21.32,-157.92,Pacific/Honolulu,112.0
+PHL,KPHL,Philadelphia,US,United States,39.87,-75.24,America/New_York,110.9
+BOS,KBOS,Boston,US,United States,42.36,-71.01,America/New_York,83.9
+OAK,KOAK,Oakland,US,United States,37.72,-122.22,America/Los_Angeles,61.9
+IND,KIND,Indianapolis,US,United States,39.72,-86.29,America/Indiana/Indianapolis,61.5
+DTW,KDTW,Detroit,US,United States,42.21,-83.35,America/Detroit,59.7
+MSP,KMSP,Minneapolis,US,United States,44.88,-93.22,America/Chicago,47.5
+CLT,KCLT,Charlotte,US,United States,35.21,-80.95,America/New_York,34.3
+SJU,TJSJ,San Juan,US,United States,18.44,-66.0,America/Puerto_Rico,27.3
+HSV,KHSV,Huntsville,US,United States,34.64,-86.78,America/Chicago,26.0
+MCO,KMCO,Orlando,US,United States,28.43,-81.31,America/New_York,24.4
+DEN,KDEN,Denver,US,United States,39.86,-104.67,America/Denver,24.0
+FSD,KFSD,Sioux Falls,US,United States,43.58,-96.74,America/Chicago,20.9
+SAT,KSAT,San Antonio,US,United States,29.53,-98.47,America/Chicago,13.7
+AUS,KAUS,Austin,US,United States,30.19,-97.67,America/Chicago,12.8
+SAN,KSAN,San Diego,US,United States,32.73,-117.19,America/Los_Angeles,10.5
+SLC,KSLC,Salt Lake City,US,United States,40.79,-111.98,America/Denver,10.0
+PDX,KPDX,Portland,US,United States,45.59,-122.6,America/Los_Angeles,6.8
+GUM,PGUM,Tamuning,US,United States,13.48,144.8,Pacific/Guam,6.3
+RDU,KRDU,Raleigh/Durham,US,United States,35.88,-78.79,America/New_York,6.0
+OPF,KOPF,Miami,US,United States,25.91,-80.28,America/New_York,5.7
+CHS,KCHS,Charleston,US,United States,32.9,-80.04,America/New_York,4.6
+RFD,KRFD,Rockford,US,United States,42.2,-89.1,America/Chicago,4.4
+BNA,KBNA,Nashville,US,United States,36.12,-86.68,America/Chicago,4.0
+YIP,KYIP,Detroit,US,United States,42.24,-83.53,America/Detroit,4.0
+LHR,EGLL,London,GB,Europe,51.47,-0.46,Europe/London,608.3
+TPE,RCTP,Taipei,TW,Asia,25.08,121.23,Asia/Taipei,532.3
+ICN,RKSI,Seoul,KR,Asia,37.47,126.45,Asia/Seoul,527.1
+BOG,SKBO,Bogotá,CO,Americas,4.7,-74.15,America/Bogota,454.4
+NRT,RJAA,Tokyo,JP,Asia,35.76,140.39,Asia/Tokyo,451.3
+CDG,LFPG,Paris,FR,Europe,49.01,2.55,Europe/Paris,432.7
+FRA,EDDF,Frankfurt,DE,Europe,50.03,8.54,Europe/Berlin,430.0
+PVG,ZSPD,Shanghai,CN,Asia,31.14,121.81,Asia/Shanghai,377.8
+IST,LTFM,Istanbul,TR,Middle East,41.28,28.75,Europe/Istanbul,311.7
+AMS,EHAM,Amsterdam,NL,Europe,52.31,4.76,Europe/Amsterdam,309.0
+HKG,VHHH,Hong Kong,HK,Asia,22.31,113.92,Asia/Hong_Kong,277.1
+GRU,SBGR,São Paulo,BR,Americas,-23.44,-46.47,America/Sao_Paulo,230.5
+NLU,MMSM,Mexico City,MX,Americas,19.76,-99.02,America/Mexico_City,224.4
+LEJ,EDDP,Leipzig,DE,Europe,51.43,12.24,Europe/Berlin,201.3
+YYZ,CYYZ,Toronto,CA,Americas,43.68,-79.63,America/Toronto,173.5
+BRU,EBBR,Brussels,BE,Europe,50.54,4.29,Europe/Brussels,170.7
+DXB,OMDB,Dubai,AE,Middle East,25.25,55.36,Asia/Dubai,161.1
+CGN,EDDK,Cologne,DE,Europe,50.87,7.14,Europe/Berlin,157.7
+VCP,SBKP,Campinas,BR,Americas,-23.01,-47.13,America/Sao_Paulo,151.2
+LIM,SPJC,Lima,PE,Americas,-12.02,-77.11,America/Lima,141.9
+HND,RJTT,Tokyo,JP,Asia,35.55,139.78,Asia/Tokyo,138.1
+GDL,MMGL,Guadalajara,MX,Americas,20.52,-103.31,America/Mexico_City,132.9
+SYD,YSSY,Sydney,AU,Pacific,-33.95,151.18,Australia/Sydney,117.0
+SDQ,MDSD,Santo Domingo,DO,Americas,18.43,-69.67,America/Santo_Domingo,116.5
+EZE,SAEZ,Buenos Aires,AR,Americas,-34.82,-58.54,America/Argentina/Buenos_Aires,103.5
+SCL,SCEL,Santiago,CL,Americas,-33.39,-70.79,America/Santiago,97.4
+KIX,RJBB,Osaka,JP,Asia,34.43,135.24,Asia/Tokyo,83.0
+MUC,EDDM,Munich,DE,Europe,48.35,11.79,Europe/Berlin,80.1
+PTY,MPTO,Panama City,PA,Americas,9.07,-79.38,America/Panama,80.0
+YMX,CYMX,Montreal,CA,Americas,45.68,-74.04,America/Toronto,79.6
+SIN,WSSS,Singapore,SG,Asia,1.35,103.99,Asia/Singapore,78.8
+MAO,SBEG,Manaus,BR,Americas,-3.04,-60.05,America/Manaus,77.8
+ZRH,LSZH,Zurich,CH,Europe,47.46,8.55,Europe/Zurich,69.8
+KIN,MKJP,Kingston,JM,Americas,17.94,-76.79,America/Jamaica,67.8
+EMA,EGNX,Nottingham,GB,Europe,52.83,-1.33,Europe/London,66.1
+AKL,NZAA,Auckland,NZ,Pacific,-37.01,174.79,Pacific/Auckland,63.1
+YYC,CYYC,Calgary,CA,Americas,51.11,-114.02,America/Edmonton,58.3
+MAD,LEMD,Madrid,ES,Europe,40.49,-3.57,Europe/Madrid,54.7
+GIG,SBGL,Rio De Janeiro,BR,Americas,-22.81,-43.25,America/Sao_Paulo,53.4
+SAL,MSLP,Santa Clara,SV,Americas,13.44,-89.06,America/El_Salvador,48.8
+DUB,EIDW,Dublin,IE,Europe,53.42,-6.27,Europe/Dublin,48.7
+TLC,MMTO,Toluca,MX,Americas,19.34,-99.57,America/Mexico_City,47.0
+MGA,MNMG,Managua,NI,Americas,12.14,-86.17,America/Managua,45.3
+TLV,LLBG,Tel Aviv,IL,Middle East,32.01,34.89,Asia/Jerusalem,44.7
+MTY,MMMY,Monterrey,MX,Americas,25.78,-100.11,America/Monterrey,43.4
+AUH,OMAA,Abu Dhabi,AE,Middle East,24.43,54.65,Asia/Dubai,43.3
+WAW,EPWA,Warsaw,PL,Europe,52.17,20.97,Europe/Warsaw,43.2
+MXP,LIMC,Milan,IT,Europe,45.63,8.72,Europe/Rome,42.2
+NGO,RJGG,Nagoya,JP,Asia,34.86,136.8,Asia/Tokyo,41.4
+YVR,CYVR,Vancouver,CA,Americas,49.19,-123.18,America/Vancouver,39.8
+GEO,SYCJ,Georgetown,GY,Americas,6.5,-58.25,America/Guyana,39.3
+GUA,MGGT,Guatemala City,GT,Americas,14.58,-90.53,America/Guatemala,38.4
+ASU,SGAS,Asuncion,PY,Americas,-25.24,-57.52,America/Asuncion,35.0
+MEX,MMMX,Mexico City,MX,Americas,19.44,-99.07,America/Mexico_City,34.6
+PEK,ZBAA,Beijing,CN,Asia,40.08,116.58,Asia/Shanghai,32.0
+SZX,ZGSZ,Shenzhen,CN,Asia,22.64,113.81,Asia/Shanghai,29.7
+AGT,SGES,Ciudad del Este,PY,Americas,-25.46,-54.84,America/Asuncion,29.5
+FCO,LIRF,Rome,IT,Europe,41.8,12.25,Europe/Rome,28.8
+NGB,ZSNB,Ningbo,CN,Asia,29.83,121.46,Asia/Shanghai,27.8
+YWG,CYWG,Winnipeg,CA,Americas,49.91,-97.24,America/Winnipeg,27.6
+UIO,SEQM,Quito,EC,Americas,-0.13,-78.36,America/Guayaquil,27.5
+LGG,EBLG,Liège,BE,Europe,50.38,5.26,Europe/Brussels,26.8
+LUX,ELLX,Luxembourg,LU,Europe,49.62,6.2,Europe/Luxembourg,26.0
+MNL,RPLL,Manila,PH,Asia,14.51,121.02,Asia/Manila,25.9
+CAN,ZGGG,Guangzhou,CN,Asia,23.39,113.3,Asia/Shanghai,25.5
+CPH,EKCH,Copenhagen,DK,Europe,55.62,12.66,Europe/Copenhagen,25.1
+MVD,SUMU,Montevideo,UY,Americas,-34.84,-56.03,America/Montevideo,23.9
+MEL,YMML,Melbourne,AU,Pacific,-37.67,144.84,Australia/Melbourne,23.3
+CCS,SVMI,Caracas,VE,Americas,10.6,-66.99,America/Caracas,23.0
+NAN,NFFN,Nadi,FJ,Pacific,-17.76,177.44,Pacific/Fiji,21.7
+SJO,MROC,San Jose,CR,Americas,9.99,-84.21,America/Costa_Rica,21.0
+YEG,CYEG,Edmonton,CA,Americas,53.31,-113.58,America/Edmonton,20.3
+MST,EHBK,Maastricht,NL,Europe,50.91,5.77,Europe/Amsterdam,20.3
+BGI,TBPB,Bridgetown,BB,Americas,13.07,-59.49,America/Barbados,20.1
+MDE,SKRG,Medellín,CO,Americas,6.16,-75.42,America/Bogota,19.8
+GYE,SEGU,Guayaquil,EC,Americas,-2.16,-79.88,America/Guayaquil,19.3
+VIE,LOWW,Vienna,AT,Europe,48.11,16.57,Europe/Vienna,18.5
+STN,EGSS,London,GB,Europe,51.88,0.23,Europe/London,18.1
+POS,TTPP,Port of Spain,TT,Americas,10.6,-61.34,America/Port_of_Spain,18.1
+LIS,LPPT,Lisbon,PT,Europe,38.78,-9.14,Europe/Lisbon,17.9
+FLN,SBFL,Florianopolis,BR,Americas,-27.67,-48.55,America/Sao_Paulo,16.9
+EHU,ZHEC,Ezhou,CN,Asia,30.34,115.03,Asia/Shanghai,15.4
+YHM,CYHM,Hamilton,CA,Americas,43.17,-79.94,America/Toronto,14.5
+QRO,MMQT,Querétaro,MX,Americas,20.62,-100.19,America/Mexico_City,14.0
+BCN,LEBL,Barcelona,ES,Europe,41.3,2.08,Europe/Madrid,13.5
+ADD,HAAB,Addis Ababa,ET,Africa,8.98,38.8,Africa/Addis_Ababa,12.7
+MAN,EGCC,Manchester,GB,Europe,53.35,-2.27,Europe/London,12.2
+HEL,EFHK,Helsinki,FI,Europe,60.32,24.96,Europe/Helsinki,12.0
+YOW,CYOW,Ottawa,CA,Americas,45.32,-75.67,America/Toronto,11.7
+RUH,OERK,Riyadh,SA,Middle East,24.96,46.7,Asia/Riyadh,11.2
+PPT,NTAA,Papeete,PF,Pacific,-17.55,-149.61,Pacific/Tahiti,11.2
+HAN,VVNB,Hanoi,VN,Asia,21.22,105.81,Asia/Ho_Chi_Minh,10.8
+AMM,OJAI,Amman,JO,Middle East,31.72,35.99,Asia/Amman,10.6
+JED,OEJN,Jeddah,SA,Middle East,21.68,39.16,Asia/Riyadh,10.4
+PIK,EGPK,Glasgow,GB,Europe,55.51,-4.59,Europe/London,9.9
+SJK,SBSJ,Sao Jose Dos Campos,BR,Americas,-23.23,-45.86,America/Sao_Paulo,9.6
+ANU,TAPA,Antigua,AG,Americas,17.14,-61.79,America/Antigua,9.5
+ATH,LGAV,Athens,GR,Europe,37.94,23.94,Europe/Athens,9.3
+YUL,CYUL,Montreal,CA,Americas,45.47,-73.74,America/Toronto,8.7
+CMN,GMMN,Casablanca,MA,Africa,33.37,-7.59,Africa/Casablanca,8.5
+CGO,ZHCC,Zhengzhou,CN,Asia,34.52,113.84,Asia/Shanghai,8.2
+CLO,SKCL,Cali,CO,Americas,3.54,-76.38,America/Bogota,8.1
+SAP,MHLM,San Pedro Sula,HN,Americas,15.45,-87.92,America/Tegucigalpa,8.1
+CAI,HECA,Cairo,EG,Africa,30.12,31.41,Africa/Cairo,7.9
+BAH,OBBI,Manama,BH,Middle East,26.27,50.63,Asia/Bahrain,7.8
+PRG,LKPR,Prague,CZ,Europe,50.1,14.26,Europe/Prague,7.5
+RZE,EPRZ,Rzeszow,PL,Europe,50.11,22.02,Europe/Warsaw,7.5
+SVG,ENZV,Stavanger,NO,Europe,58.88,5.64,Europe/Oslo,7.3
+VLN,SVVA,Valencia,VE,Americas,10.15,-67.93,America/Caracas,7.1
+XMN,ZSAM,Xiamen,CN,Asia,24.54,118.13,Asia/Shanghai,6.9
+MID,MMMD,Merida,MX,Americas,20.94,-89.66,America/Merida,6.7
+KEF,BIKF,Reykjavik,IS,Europe,63.98,-22.61,Atlantic/Reykjavik,6.5
+NAS,MYNN,Nassau,BS,Americas,25.04,-77.47,America/Nassau,6.2
+JNB,FAOR,Johannesburg,ZA,Africa,-26.13,28.24,Africa/Johannesburg,6.0
+ANF,SCFA,Antofagasta,CL,Americas,-23.44,-70.45,America/Santiago,5.9
+LGW,EGKK,London,GB,Europe,51.15,-0.19,Europe/London,5.6
+BUD,LHBP,Budapest,HU,Europe,47.44,19.26,Europe/Budapest,5.5
+NBO,HKJK,Nairobi,KE,Africa,-1.32,36.93,Africa/Nairobi,5.5
+TIJ,MMTJ,Tijuana,MX,Americas,32.54,-116.97,America/Tijuana,5.4
+GCM,MWCR,Georgetown,KY,Americas,19.29,-81.36,America/Cayman,5.3
+DEL,VIDP,New Delhi,IN,Asia,28.57,77.1,Asia/Kolkata,5.2
+PUJ,MDPC,Punta Cana,DO,Americas,18.57,-68.36,America/Santo_Domingo,4.9
+SGN,VVTS,Ho Chi Minh City,VN,Asia,10.82,106.66,Asia/Ho_Chi_Minh,4.9
+KRK,EPKK,Kraków,PL,Europe,50.08,19.78,Europe/Warsaw,4.7
+VCE,LIPZ,Venice,IT,Europe,45.51,12.35,Europe/Rome,4.7
+TAR,LIBG,Grottaglie,IT,Europe,40.52,17.4,Europe/Rome,4.6
+BNE,YBBN,Brisbane,AU,Pacific,-27.38,153.12,Australia/Brisbane,4.6
+TAS,UZTT,Tashkent,UZ,Asia,41.26,69.28,Asia/Tashkent,4.2
+SXM,TNCM,Saint Martin,SX,Americas,18.04,-63.11,America/Lower_Princes,4.2
+BZE,MZBZ,Belize City,BZ,Americas,17.54,-88.31,America/Belize,4.1
+LOS,DNMM,Lagos,NG,Africa,6.58,3.32,Africa/Lagos,3.7
+HMO,MMHO,Hermosillo,MX,Americas,29.1,-111.05,America/Hermosillo,3.6
+OSL,ENGM,Oslo,NO,Europe,60.19,11.1,Europe/Oslo,3.3
+HHN,EDFH,Frankfurt-Hahn,DE,Europe,49.95,7.26,Europe/Berlin,3.3
+BAQ,SKBQ,Barranquilla,CO,Americas,10.89,-74.78,America/Bogota,3.1
+NBW,MUGM,Guantanamo Bay Naval Station,CU,Americas,19.91,-75.21,America/Havana,3.1
+ACC,DGAA,Accra,GH,Africa,5.61,-0.17,Africa/Accra,3.0
+DMM,OEDF,Dammam,SA,Middle East,26.47,49.8,Asia/Riyadh,3.0
+BER,EDDB,Berlin,DE,Europe,52.36,13.5,Europe/Berlin,2.8
+EDI,EGPH,Edinburgh,GB,Europe,55.95,-3.37,Europe/London,2.8
+DNA,RODN,Okinawa,JP,Asia,26.36,127.77,Asia/Tokyo,2.7
+ARN,ESSA,Stockholm,SE,Europe,59.65,17.92,Europe/Stockholm,2.7
+PBM,SMJP,Paramaribo,SR,Americas,5.45,-55.19,America/Paramaribo,2.7
+CEB,RPVM,Cebu,PH,Asia,10.31,123.98,Asia/Manila,2.6
+HGH,ZSHC,Hangzhou,CN,Asia,30.23,120.43,Asia/Shanghai,2.2
+VIX,SBVT,Vitoria,BR,Americas,-20.26,-40.29,America/Sao_Paulo,2.2
+CUR,TNCC,Curaçao,CW,Americas,12.19,-68.96,America/Curacao,2.0
+KWA,PKWA,Kwajalein,MH,Pacific,8.72,167.73,Pacific/Kwajalein,1.7
+DSS,GOBD,Dakar,SN,Africa,14.67,-17.07,Africa/Dakar,1.7
+SVD,TVSA,Argyle,VC,Americas,13.16,-61.15,America/St_Vincent,1.6
